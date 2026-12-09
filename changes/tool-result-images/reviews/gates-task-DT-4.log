@@ -1,0 +1,33 @@
+gates@941a8cd+worktree: node --test test/toolResult.test.ts; npm test; npm run lint:claims; grep -c "configFailed?:" src/toolResult.ts; grep -c DT-3 known-debt rows (no lint/typecheck/build scripts; no dependency-cruiser/ast-grep/knip config; risk: normal → no TDD, no StrykerJS). tests sha1 96c35cf31d9b
+--- node --test test/toolResult.test.ts
+✔ DT-4 D-7 hook: allowlisted non-array content (null) → D017 gate failed block (step 2 before step 4) (0.078958ms)
+✔ DT-4 A-3 hook: allowlisted malformed element ([null], config loads) → undefined (step 4 before step 5) (0.0675ms)
+ℹ tests 74
+ℹ suites 0
+ℹ pass 74
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 176.54
+exit: 0
+--- npm test
+ℹ tests 155
+ℹ suites 0
+ℹ pass 155
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5143.159542
+--- npm run lint:claims
+
+Claim Register has 19 claims: L-1, L-2, L-3, A-1, A-2, A-3, A-4, D-1, D-2, D-3, D-4, D-5, D-6, D-7, E-1, E-2, E-3, E-4, E-5
+claim lint: OK
+exit: 0
+--- grep -c "configFailed?:" src/toolResult.ts
+0
+exit: 1
+--- grep -c -E "DT-3 code-reviewer F1|DT-3 test-engineer F1|DT-3 test-engineer F2" docs/known-debt.md
+0
+exit: 1

@@ -16,9 +16,9 @@ export interface ToolResultEventLike {
 export interface ToolResultDeps {
   /** A-3: the tool call or session is allowlisted (config loaded before this is computed) */
   allowed: boolean;
-  /** D017 (claim D-7): true = privacy-router.json could not be loaded; the extension always sets it */
-  configFailed?: boolean;
-  /** null = detector not installed or gate unavailable */
+  /** D017 (claim D-7): true = privacy-router.json could not be loaded; required (D026) so no caller fails open by omission */
+  configFailed: boolean;
+  /** null = detector not installed or gate failed to start; text takes the detector_down path (D027) */
   gate: PrivacyGate | null;
   notify: (message: string, level: "info" | "warning" | "error") => void;
   put: (entry: Omit<WithheldEntry, "key" | "ts">) => string;
@@ -140,19 +140,26 @@ export async function handleToolResult(event: ToolResultEventLike, deps: ToolRes
     return { content: [{ type: "text", text: imagePlaceholderText(key, mimeTypes, full.length) }] };
   }
 
-  const g = deps.gate;
-  if (!g) return undefined;
   if (textBlocks.length === 0) return undefined;
+
+  /** D-1 detector_down path: fail-closed — store locally and withhold instead of leaking. */
+  const detectorDown = (reason: string): { content: TextContent[] } => {
+    const key = deps.put({ toolCallId: event.toolCallId, toolName: event.toolName, content: full, categories: ["detector_down"] });
+    // D024: nothing below may throw — guarded notice, pure placeholder
+    notifySafely(deps.notify, `pi-privacy: detector unavailable (${reason}) — tool result withheld (key ${key})`, "warning");
+    return { content: [{ type: "text", text: placeholderText(key, full.length, ["detector_down"]) }] };
+  };
+
+  // D027 (claim D-1): a null gate (detector not installed, or the gate failed to start) counts as
+  // unavailable; both causes arrive here as `gate: null`, so the handler does not tell them apart.
+  const g = deps.gate;
+  if (!g) return detectorDown("gate unavailable");
 
   let decision: GateDecision;
   try {
     decision = await g.decide(full); // retries internally (D-1)
   } catch (e) {
-    // detector down after retries: fail-closed — withhold instead of leaking
-    const reason = errorText(e); // before `put` (D024)
-    const key = deps.put({ toolCallId: event.toolCallId, toolName: event.toolName, content: full, categories: ["detector_down"] });
-    notifySafely(deps.notify, `pi-privacy: detector unavailable (${reason}) — tool result withheld (key ${key})`, "warning");
-    return { content: [{ type: "text", text: placeholderText(key, full.length, ["detector_down"]) }] };
+    return detectorDown(errorText(e)); // detector down after retries; reason computed before `put` (D024)
   }
 
   if (decision.action === "pass") return undefined;

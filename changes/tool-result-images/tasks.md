@@ -1,7 +1,7 @@
-# Tasks — tool-result-images (revision 12)
+# Tasks — tool-result-images (revision 14)
 
-Status: APPROVED 2026-12-09 (baseline revision 5); discovered tasks DT-1..DT-3 approved 2026-12-09 (D015-D024; D015 and D020 superseded).
-Build order: 1, 2, 3, 4 (code), DT-1, DT-2, (checkpoint after DT-1 and DT-2), DT-3, then task 4's fix checkbox closes with a security-auditor re-run, then the checkpoint after tasks 3-4 and DT tasks, then 5, 6, 7.
+Status: APPROVED 2026-12-09 (baseline revision 5); discovered tasks DT-1..DT-5 approved 2026-12-09 (D015-D027; D015, D018 and D020 superseded).
+Build order: 1, 2, 3, 4 (code), DT-1, DT-2, (checkpoint after DT-1 and DT-2), DT-3, then task 4's fix checkbox closes with a security-auditor re-run, then the checkpoint after tasks 3-4 and DT tasks, then DT-4, DT-5 and their checkpoint, then 5, 6, 7.
 Claim lint: `scripts/lint-claims.ts` reads a fixed `GATE_TEST_FILES` list and fails on a
 missing file, so each task that creates a gate test file adds it to that list in the same task.
 
@@ -46,9 +46,9 @@ Acceptance: scenarios "image-capable local model" and "mixed entry" pass (diffMa
 Verify: `node --test test/analyze.test.ts && npm test` · Depends: 2, 5 · Files: src/analyze.ts, extensions/index.ts, test/analyze.test.ts
 
 ### 7. README section "Images in tool results" — risk: normal, size: XS
-- [ ] Section states: images withheld unscanned, analysis needs a local model with image input, the warning text, `/privacy-allow` as the escape hatch, images in user messages not covered, and (D-7, D025) that while the gate is active an unloadable privacy-router.json blocks every tool result
-Acceptance: `grep -c "^## Images in tool results" README.md` = 1 · `grep -c "does not accept images — images in tool results stay withheld, but privacy_analyze cannot read them" README.md` ≥ 1 · `grep -c "privacy-router.json.*blocks every tool result" README.md` ≥ 1
-Verify: `grep -n -A15 "^## Images in tool results" README.md` · Depends: 5, DT-3 · Files: README.md
+- [ ] Section states: images withheld unscanned, analysis needs a local model with image input, the warning text, `/privacy-allow` as the escape hatch, images in user messages not covered, and (D-7, D025) that while the gate is active an unloadable privacy-router.json blocks every tool result, and (D027) that before /privacy-setup text tool results are withheld while privacy/auto is on
+Acceptance: `grep -c "^## Images in tool results" README.md` = 1 · `grep -c "does not accept images — images in tool results stay withheld, but privacy_analyze cannot read them" README.md` ≥ 1 · `grep -c "privacy-router.json.*blocks every tool result" README.md` ≥ 1 · `grep -c "before /privacy-setup" README.md` ≥ 1
+Verify: `grep -n -A15 "^## Images in tool results" README.md` · Depends: 5, DT-5 · Files: README.md
 
 ### Checkpoint after tasks 5-7
 - [ ] `npm test` and `npm run lint:claims` green
@@ -97,3 +97,22 @@ Verify: `node --test test/toolResult.test.ts && npm test && npm run lint:claims`
 
 ### Checkpoint after tasks 3-4 and DT-1..DT-3
 - [x] `npm test` and `npm run lint:claims` green · text-only regression tests from task 3 unchanged except the D017 cases · task 4 fix checkbox closed · human review before continuing (runs before task 5) (user ok 2026-12-09)
+
+### DT-4. Required `configFailed` plus allowlist-order tests — risk: normal, size: S — APPROVED 2026-12-09 (D026)
+Source: DT-3 code-reviewer F1, test-engineer F1, F2 (known-debt rows; the closer deletes them).
+- [x] `ToolResultDeps.configFailed: boolean` (required); tests for scenarios "allowlisted non-array content (DT-4)" and "allowlisted malformed element (DT-4)" (Phase 6: DEGRADE — adversarial F1 optional, docs/known-debt.md; reviews/adversarial-task-DT-4.md)
+Acceptance: `grep -c "configFailed?:" src/toolResult.ts` = 0 · both scenarios pass through the hook harness · the three DT-3 known-debt rows are removed
+Verify: `node --test test/toolResult.test.ts && npm test` · Depends: DT-3 · Files: src/toolResult.ts, test/toolResult.test.ts, docs/known-debt.md
+
+### DT-5. Gate unavailable withholds text on the detector_down path — risk: high, size: M — APPROVED 2026-12-09 (D027)
+Source: DT-3 reviewer note "gate null"; widens the known-debt row "Managed detector not installed + valid config" (the closer deletes it).
+Limit class: only the `tool_result` hook; user messages (`context` hook) with a null gate still pass (known-debt row "context hook, null gate").
+- [x] In `handleToolResult`, a null gate with ≥1 text block and no image takes the detector_down path per the delta (reason text `gate unavailable`); README task 7 later states that before /privacy-setup text tool results are withheld while privacy/auto is on (Phase 6: DEGRADE — code-reviewer DEGRADE, security-auditor DEGRADE, test-engineer DEGRADE, web-performance-auditor PASS; optionals in docs/known-debt.md)
+- [x] SPEC.md D-1 row gains: "A null gate (detector not installed or failed to start) counts as unavailable: text tool results take the detector_down path (D027)."; new tests cite D-1 (same Phase 6 run)
+Acceptance: scenarios "gate unavailable, text result" (hook harness, not installed), "gate unavailable, any cause (handler level)", "gate unavailable, allowlisted", "gate unavailable, empty content" pass; task 3 test "handleToolResult: gate null (detector not installed) returns undefined for text" now expects the detector_down placeholder (spec basis: D027) · `grep -c "null gate" SPEC.md` = 1 and `npm run lint:claims` exits 0 · `grep -c "Managed detector not installed" docs/known-debt.md` = 0
+Verify: `node --test test/toolResult.test.ts && npm test && npm run lint:claims` · Depends: DT-4 · Files: src/toolResult.ts, test/toolResult.test.ts, SPEC.md, docs/known-debt.md
+RED reason: the gate-null text result returns `undefined` (text passes unscanned).
+
+### Checkpoint after DT-4 and DT-5
+- [x] `npm test` and `npm run lint:claims` green · human review before continuing (runs before task 5) (user ok 2026-12-09; S6-F2 unbounded text stays debt by user decision)
+

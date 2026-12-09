@@ -1,21 +1,24 @@
 # Withhold images in tool results (tool-result-images)
 
-Revision 12 (2026-12-09): revisions 6-12 add discovered tasks DT-1..DT-3 (D015-D017) after the task 4 security review; revision 5 was the approved baseline.
-Status: APPROVED 2026-12-09 (user YES, revision 5); discovered tasks and revisions 6-9 approved by the user 2026-12-09 (D015-D024).
+Revision 13 (2026-12-09): revisions 6-13 add discovered tasks DT-1..DT-5 (D015-D017) after the task 4 security review; revision 5 was the approved baseline.
+Status: APPROVED 2026-12-09 (user YES, revision 5); discovered tasks and revisions 6-9 approved by the user 2026-12-09 (D015-D027).
 
 ## Goal
 When the gate is active, a tool result that carries an image never reaches the cloud
 provider: it is withheld to the local side-store with a placeholder and a notice, and
 `privacy_analyze` can answer over it with a local model that accepts images. The
 `tool_result` hook also fails closed: an exception or an unloadable config blocks the
-result instead of letting Pi pass the original (revision 6, D016-D017).
+result instead of letting Pi pass the original (revision 6, D016-D017). While the gate is
+active and the gate cannot start (null), text results are withheld on the detector_down
+path instead of passing unscanned (revision 13, D027).
 
 ## Context
 - SPEC assurance card: "image content in tool results is not scanned in v1".
 - `extensions/index.ts` `tool_result` hook reads only `text` blocks. Pi's `ImageContent` is
   `{ type: "image", data: <base64>, mimeType }` (pi-ai types).
   - Image-only result → `textBlocks.length === 0` → `return undefined` → image goes to the cloud.
-  - Detector not installed → `initGate()` null → `return undefined` → image goes to the cloud.
+  - Detector not installed → `initGate()` null → `return undefined` → image goes to the cloud,
+    and text goes unscanned too (changed by A-4 for images and by D027/DT-5 for text).
   - Mixed result with PII text → content replaced by text-only → image dropped, no notice.
   - Mixed result with clean text → `pass` → image goes to the cloud.
 - No `ui.notify` exists for images.
@@ -244,4 +247,20 @@ pass12: 4 findings (2 required F1-F2, 2 optional F3-F4), mechanical by the criti
 - F1 → D025 supersedes D018 (D-7 text without rollback); P-G line and tasks.md fault text updated
 - F2 → `[{type:"text", text:42}]` added to the scenario and DT-3 acceptance
 - F3, F4 → DEGRADE rows in docs/known-debt.md
+recheck: mechanical, no pass
+### revision 13 (discovered tasks DT-4, DT-5, 2026-12-09)
+- DT-4 (D026): required `configFailed`, two allowlist-order tests; closes three DT-3 debt rows
+- DT-5 (D027, user): null gate withholds text on the existing detector_down path (no new strings); new install before /privacy-setup withholds text tool results while privacy/auto is on
+- spec-critic pass13 launched (requirements-class)
+- spec-critic pass13: 7 findings (5 required F1-F5, 2 optional F6-F7), requirements → reviews/spec-critic-spec-pass13.md
+### revision 14 response
+- F1 → D027 named as a text-only exception in "text-only result unchanged"
+- F2 → claim D-1: register row gains the null-gate sentence in DT-5; SPEC.md in DT-5 Files; acceptance greps it
+- F3 → README grep for "before /privacy-setup"
+- F4 → Goal and Context name D027
+- F5 → handler-level scenario covers both null-gate causes; DT-5 acceptance checks the known-debt row removal
+- F6, F7 → DEGRADE rows (tasks.md header refreshed at r14)
+pass14: 3 findings (1 required F1, 2 optional F2-F3), mechanical (a debt citation and a named gap, no new requirement) → reviews/spec-critic-spec-pass14.md
+- F1 → known-debt row "context hook, null gate"; DT-5 cites it; the delta names the gap
+- F2, F3 → DEGRADE rows
 recheck: mechanical, no pass

@@ -1,0 +1,65 @@
+red@941a8cd+worktree: node --test test/toolResult.test.ts (DT-5 tests appended as part 8; task 3 test 'handleToolResult: gate null (detector not installed) returns undefined for text' changed to expect the detector_down placeholder and renamed '... withholds text on the detector_down path (was: returns undefined for text)' (spec basis D027); DT-4 already in worktree; src/toolResult.ts, SPEC.md, docs/known-debt.md not yet changed for DT-5; tests sha1 24a461c69e0f)
+red reason (expected): gate-null text result returns undefined (text passes unscanned); allowlisted and empty-content cases already return undefined and pass
+--- node --test test/toolResult.test.ts (RED)
+✖ handleToolResult: gate null (detector not installed) withholds text on the detector_down path (was: returns undefined for text) (0.542875ms)
+✔ A-4 detector absent (gate null) or down (scan throws): withheld as image-only (D007) (0.050167ms)
+✖ DT-5 D-1 hook: gate unavailable (managed, not installed), text result → detector_down placeholder, stored, one warning (2.017208ms)
+✖ DT-5 D-1 handleToolResult: gate unavailable, any cause (gate null, allowed false, configFailed false) → detector_down placeholder, stored (0.177083ms)
+✔ DT-5 D-1/A-3 hook: gate unavailable, allowlisted session → undefined, nothing stored (1.335292ms)
+✔ DT-5 D-1 hook: gate unavailable, empty content ([]) → undefined, nothing stored (1.305833ms)
+ℹ tests 78
+ℹ suites 0
+ℹ pass 75
+ℹ fail 3
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 181.177333
+✖ failing tests:
+✖ handleToolResult: gate null (detector not installed) withholds text on the detector_down path (was: returns undefined for text) (0.542875ms)
+    actual: undefined,
+    expected: { content: [ [Object] ] },
+✖ DT-5 D-1 hook: gate unavailable (managed, not installed), text result → detector_down placeholder, stored, one warning (2.017208ms)
+    actual: undefined,
+    expected: { content: [ [Object] ] },
+✖ DT-5 D-1 handleToolResult: gate unavailable, any cause (gate null, allowed false, configFailed false) → detector_down placeholder, stored (0.177083ms)
+    actual: undefined,
+    expected: { content: [ [Object] ] },
+
+gates@941a8cd+worktree: node --test test/toolResult.test.ts; npm test; npm run lint:claims; grep -c "null gate" SPEC.md; grep -c "Managed detector not installed" docs/known-debt.md (no lint/typecheck/build scripts; no dependency-cruiser/ast-grep/knip config; StrykerJS not configured → mutation check notRun). test/toolResult.test.ts not edited since red@ (sha1 24a461c69e0f)
+--- node --test test/toolResult.test.ts (GREEN)
+✔ handleToolResult: gate null (detector not installed) withholds text on the detector_down path (was: returns undefined for text) (0.062791ms)
+✔ A-4 detector absent (gate null) or down (scan throws): withheld as image-only (D007) (0.053916ms)
+✔ DT-5 D-1 hook: gate unavailable (managed, not installed), text result → detector_down placeholder, stored, one warning (1.479959ms)
+✔ DT-5 D-1 handleToolResult: gate unavailable, any cause (gate null, allowed false, configFailed false) → detector_down placeholder, stored (0.066875ms)
+✔ DT-5 D-1/A-3 hook: gate unavailable, allowlisted session → undefined, nothing stored (1.279209ms)
+✔ DT-5 D-1 hook: gate unavailable, empty content ([]) → undefined, nothing stored (1.972417ms)
+ℹ tests 78
+ℹ suites 0
+ℹ pass 78
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 180.734791
+exit: 0
+--- npm test
+ℹ tests 159
+ℹ suites 0
+ℹ pass 159
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5173.455792
+exit: 0
+--- npm run lint:claims
+Claim Register has 19 claims: L-1, L-2, L-3, A-1, A-2, A-3, A-4, D-1, D-2, D-3, D-4, D-5, D-6, D-7, E-1, E-2, E-3, E-4, E-5
+claim lint: OK
+exit: 0
+--- grep -c "null gate" SPEC.md
+1
+exit: 0
+--- grep -c "Managed detector not installed" docs/known-debt.md
+0
+exit: 1

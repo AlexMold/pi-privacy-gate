@@ -1,4 +1,4 @@
-# Delta: tool-result-gate (tool-result-images, revision 12 — discovered tasks DT-1..DT-3)
+# Delta: tool-result-gate (tool-result-images, revision 14 — discovered tasks DT-1..DT-5)
 
 Capability `tool-result-gate` is NEW: `specs/tool-result-gate/spec.md` does not exist yet.
 Baseline for unchanged gate behaviour is legacy `SPEC.md` (A-1..A-3, D-1..D-5).
@@ -64,7 +64,7 @@ and the system SHALL emit exactly one `ui.notify` at level `info`:
 
 #### Scenario: text-only result unchanged
 - **WHEN** the result has no image block, its elements are valid, the config loads, and no dependency throws
-- **THEN** withhold, redact, pass and detector_down outputs and notices are identical to the pre-change behaviour (the D017 rows of "Tool result handling fails closed" are the only text-only changes; this includes a text block whose `text` is not a string, which was silently skipped before and is now a malformed element)
+- **THEN** withhold, redact, pass and detector_down outputs and notices are identical to the pre-change behaviour (the D017 rows of "Tool result handling fails closed" and the D027 gate-unavailable rule are the only text-only changes; this includes a text block whose `text` is not a string, which was silently skipped before and is now a malformed element)
 
 ### Requirement: Distinct image results stay distinct in the side-store
 The side-store key SHALL be derived from the text and from every image's `mimeType` and
@@ -228,8 +228,21 @@ D017 "gate failed" row.
 
 Unchanged: the detector_down path (scan fails after D-1 retries → stored, `detector_down`
 placeholder); an image result with an unloadable config is withheld by A-4 as usual (no
-allowlist entry matches, D006/D007); a managed detector that is not installed with a valid
-config still passes text results unscanned (out of this change, known-debt).
+allowlist entry matches, D006/D007).
+
+Gate unavailable (D027, DT-5; claim D-1, whose register row gains this case): when the gate is active, the config loads, the call is not
+allowlisted, the result has no image block, ≥1 text block, and `initGate()` returns null
+(detector not installed, or the gate failed to start), the result SHALL take the existing
+detector_down path: the joined text is stored with categories `["detector_down"]`, the
+context receives `placeholderText(key, <C>, ["detector_down"])`, and one `warning` notice
+`pi-privacy: detector unavailable (gate unavailable) — tool result withheld (key <K>)` is
+emitted. A text-only result with no text block (e.g. `[]`) still returns `undefined`.
+Gap, not covered here: the `context` hook still passes user messages unscanned when the
+gate is null (`extensions/index.ts`, `if (!g) return undefined`), which also strains D-1;
+recorded as known debt "context hook, null gate".
+Both null-gate causes reach `handleToolResult` the same way (`gate: null`), so the handler
+cannot and need not tell them apart. `ToolResultDeps.configFailed` SHALL be a required
+field (D026).
 
 #### Scenario: invalid image block
 - **WHEN** an image block has `data` missing, `data` `""`, `mimeType` undefined, `mimeType` null, or `mimeType` `42` (one test case each)
@@ -270,6 +283,30 @@ config still passes text results unscanned (out of this change, known-debt).
 #### Scenario: config cannot be loaded
 - **WHEN** the gate is active, `privacy-router.json` is invalid JSON, and a text-only result arrives
 - **THEN** the hook returns the D017 "config could not be loaded" text block and emits its `warning` notice once; the result text does not occur in the returned content
+
+#### Scenario: gate unavailable, text result
+- **WHEN** the gate is active, the config loads, the call is not allowlisted, the gate is null, and the result is one text block `"hello"`
+- **THEN** the hook returns `placeholderText(<K>, 5, ["detector_down"])`, the store holds `"hello"` under `<K>` with categories `["detector_down"]`, and one `warning` notice `pi-privacy: detector unavailable (gate unavailable) — tool result withheld (key <K>)` is emitted
+
+#### Scenario: gate unavailable, any cause (handler level)
+- **WHEN** `handleToolResult` is called with `gate: null`, `allowed: false`, `configFailed: false` and one text block `"hello"`
+- **THEN** it returns `placeholderText(<K>, 5, ["detector_down"])` and stores `"hello"` with categories `["detector_down"]` (this covers "not installed" and "failed to start", which both arrive as `gate: null`)
+
+#### Scenario: gate unavailable, allowlisted
+- **WHEN** the gate is null and the session is allowlisted (config loads)
+- **THEN** the hook returns `undefined`
+
+#### Scenario: gate unavailable, empty content
+- **WHEN** the gate is null and the result is `[]`
+- **THEN** the hook returns `undefined` and nothing is stored
+
+#### Scenario: allowlisted non-array content (DT-4)
+- **WHEN** the session is allowlisted and `event.content` is `null`
+- **THEN** the hook returns the D017 "gate failed" block (step 2 runs before step 4)
+
+#### Scenario: allowlisted malformed element (DT-4)
+- **WHEN** the config loads, the session is allowlisted, and the result is `[null]`
+- **THEN** the hook returns `undefined` (allowlist, step 4, before validation, step 5)
 
 ## MODIFIED Requirements
 

@@ -213,6 +213,7 @@ function deps(o: { allowed?: boolean; gate?: PrivacyGate | null; scan?: (t: stri
     notices, puts, scans: () => scans,
     d: {
       allowed: o.allowed ?? false,
+      configFailed: false, // required field (D026)
       gate,
       notify: (msg: string, level: "info" | "warning" | "error") => notices.push({ msg, level }),
       put: (e: Parameters<typeof put>[0]) => { puts.push(e); return put(e); },
@@ -268,12 +269,15 @@ test("handleToolResult: allowed returns undefined without a scan (A-3)", async (
   assert.deepEqual(x.notices, []);
 });
 
-test("handleToolResult: gate null (detector not installed) returns undefined for text", async () => {
+test("handleToolResult: gate null (detector not installed) withholds text on the detector_down path (was: returns undefined for text)", async () => {
+  // DT-5 (D027, claim D-1): a null gate is unavailable — text takes the detector_down path
   const h = await load();
   const x = deps({ gate: null });
-  assert.equal(await h(tev([text(`acct ${ACCT}`)]), x.d), undefined);
-  assert.deepEqual(x.notices, []);
-  assert.equal(x.puts.length, 0);
+  const t = `acct ${ACCT}`;
+  const k = key16(t);
+  assert.deepEqual(await h(tev([text(t)]), x.d), { content: [text(`[pi-privacy: tool result withheld — ${t.length} chars, categories: detector_down. Content stored locally with key ${k}. Use the privacy_analyze tool to ask questions about it.]`)] });
+  assert.deepEqual(x.notices, [{ msg: `pi-privacy: detector unavailable (gate unavailable) — tool result withheld (key ${k})`, level: "warning" }]);
+  assert.deepEqual(x.puts, [{ toolCallId: "call-2", toolName: "read", content: t, categories: ["detector_down"] }]);
 });
 
 test("handleToolResult: empty content returns undefined without a scan", async () => {
@@ -726,5 +730,90 @@ test("DT-3 A-4 hook: unloadable config with an image → image path, no allowlis
     assert.deepEqual(notices, [{ msg: "pi-privacy: tool result withheld (image: 1, image/png)", level: "info" }]);
     const bad = await call([img(DATA_A, null as unknown as string)]);
     assert.deepEqual(bad.r, { content: [text(D016_BLOCK)] }); // validation applies on the image path
+  });
+});
+
+// ------------------------------------------- part 7: allowlist order pins (DT-4, D026)
+// Claims: D-7, A-3. Evaluation order: step 2 (non-array) runs before step 4 (allowlist);
+// step 4 (allowlist) runs before step 5 (validation).
+test("DT-4 D-7 hook: allowlisted non-array content (null) → D017 gate failed block (step 2 before step 4)", async () => {
+  const notices: Notice[] = [];
+  let r: unknown;
+  await quiet(async () => {
+    await assert.doesNotReject(async () => { r = await hook(rawEv(null), ctxFor(notices, { session: SESSION_ALLOWED })); });
+  });
+  assert.deepEqual(r, { content: [text(D017_FAILED_BLOCK)] });
+  assert.deepEqual(notices, [{ msg: D017_FAILED_NOTICE, level: "warning" }]);
+});
+
+test("DT-4 A-3 hook: allowlisted malformed element ([null], config loads) → undefined (step 4 before step 5)", async () => {
+  const notices: Notice[] = [];
+  const before = await storeKeys();
+  let r: unknown = "unset";
+  await assert.doesNotReject(async () => { r = await hook(rawEv([null]), ctxFor(notices, { session: SESSION_ALLOWED })); });
+  assert.equal(r, undefined);
+  assert.deepEqual(notices, []);
+  assert.deepEqual(await storeKeys(), before);
+});
+
+// ------------------------------------- part 8: gate unavailable withholds text (DT-5, D027)
+// Claims: D-1 (a null gate counts as unavailable: text takes the detector_down path), A-3, D-7.
+const HELLO_K = key16("hello");
+const HELLO_PLACEHOLDER = `[pi-privacy: tool result withheld — 5 chars, categories: detector_down. Content stored locally with key ${HELLO_K}. Use the privacy_analyze tool to ask questions about it.]`;
+const HELLO_NOTICE = `pi-privacy: detector unavailable (gate unavailable) — tool result withheld (key ${HELLO_K})`;
+
+/** one hook over a valid managed-mode config with no install state: initGate() returns null */
+async function withNotInstalledHook(tag: string, fn: (call: (content: unknown, session?: string) => Promise<{ r: unknown; notices: Notice[] }>) => Promise<void>) {
+  const managed = mkdtempSync(join(tmpdir(), "pi-privacy-managed-dt5-"));
+  writeFileSync(join(managed, "privacy-router.json"), JSON.stringify({ detector: { mode: "managed" }, allowlist: [`session:${SESSION_ALLOWED}`] }));
+  try {
+    const h = await coldHook(tag, managed);
+    await fn(async (content, session) => {
+      const notices: Notice[] = [];
+      let r: unknown = "unset";
+      await assert.doesNotReject(async () => { r = await withDir(managed, () => h(rawEv(content), ctxFor(notices, { session }))); });
+      return { r, notices };
+    });
+  } finally {
+    rmSync(managed, { recursive: true, force: true });
+  }
+}
+
+test("DT-5 D-1 hook: gate unavailable (managed, not installed), text result → detector_down placeholder, stored, one warning", async () => {
+  await withNotInstalledHook("dt5-text", async (call) => {
+    const { r, notices } = await call([text("hello")]);
+    assert.deepEqual(r, { content: [text(HELLO_PLACEHOLDER)] });
+    assert.equal(get(HELLO_K)?.content, "hello");
+    assert.deepEqual(get(HELLO_K)?.categories, ["detector_down"]);
+    assert.deepEqual(notices, [{ msg: HELLO_NOTICE, level: "warning" }]);
+  });
+});
+
+test("DT-5 D-1 handleToolResult: gate unavailable, any cause (gate null, allowed false, configFailed false) → detector_down placeholder, stored", async () => {
+  const h = await load();
+  const x = deps({ gate: null });
+  assert.deepEqual(await h(tev([text("hello")]), x.d), { content: [text(HELLO_PLACEHOLDER)] });
+  assert.deepEqual(x.puts, [{ toolCallId: "call-2", toolName: "read", content: "hello", categories: ["detector_down"] }]);
+  assert.deepEqual(get(HELLO_K)?.categories, ["detector_down"]);
+  assert.deepEqual(x.notices, [{ msg: HELLO_NOTICE, level: "warning" }]);
+});
+
+test("DT-5 D-1/A-3 hook: gate unavailable, allowlisted session → undefined, nothing stored", async () => {
+  await withNotInstalledHook("dt5-allow", async (call) => {
+    const before = await storeKeys();
+    const { r, notices } = await call([text("hello")], SESSION_ALLOWED);
+    assert.equal(r, undefined);
+    assert.deepEqual(notices, []);
+    assert.deepEqual(await storeKeys(), before);
+  });
+});
+
+test("DT-5 D-1 hook: gate unavailable, empty content ([]) → undefined, nothing stored", async () => {
+  await withNotInstalledHook("dt5-empty", async (call) => {
+    const before = await storeKeys();
+    const { r, notices } = await call([]);
+    assert.equal(r, undefined);
+    assert.deepEqual(notices, []);
+    assert.deepEqual(await storeKeys(), before);
   });
 });
