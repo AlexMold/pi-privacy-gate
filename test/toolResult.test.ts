@@ -186,9 +186,13 @@ test("hook, cold config: invalid privacy-router.json does not throw and matches 
   try {
     const h = await coldHook("cold-invalid", bad);
     const notices: Notice[] = [];
-    const r = await withDir(bad, () => h(ev([text(`cold invalid ${ACCT}`)]), ctxFor(notices, { session: SESSION_ALLOWED })));
-    assert.equal(r, undefined); // gate unavailable: text path unchanged (task 4 adds images)
-    assert.deepEqual(notices, []);
+    let r: unknown;
+    await assert.doesNotReject(async () => {
+      r = await withDir(bad, () => h(ev([text(`cold invalid ${ACCT}`)]), ctxFor(notices, { session: SESSION_ALLOWED })));
+    });
+    // DT-3 (D017, claim D-7): an unloadable config blocks a text-only result; the allowlist does not match
+    assert.deepEqual(r, { content: [text("[pi-privacy: tool result withheld — privacy-router.json could not be loaded. Fix it (see /privacy-status) and rerun the tool. This call stored and sent nothing from it.]")] });
+    assert.deepEqual(notices, [{ msg: "pi-privacy: tool result withheld (config could not be loaded, nothing stored by this call)", level: "warning" }]);
   } finally {
     console.error = origError;
     rmSync(bad, { recursive: true, force: true });
@@ -562,4 +566,165 @@ test("DT-2 extensions/index.ts wraps the tool_result hook with withFailClosed( e
   const { readFileSync } = await import("node:fs");
   const src = readFileSync(new URL("../extensions/index.ts", import.meta.url), "utf8");
   assert.equal(src.split("withFailClosed(").length - 1, 1);
+});
+
+// ------------------------------- part 6: text path and config failures fail closed (DT-3)
+// Claims: D-7 (hook fails closed while the gate is active), D-1, A-4, A-3. D017 rows; evaluation
+// order of the delta: inactive → non-array → config failure → allowlist → validation → paths.
+const D017_FAILED_BLOCK = "[pi-privacy: tool result withheld — the privacy gate failed while checking it. This call stored and sent nothing from it.]";
+const D017_FAILED_NOTICE = "pi-privacy: tool result withheld (gate error, nothing stored by this call)";
+const D017_CONFIG_BLOCK = "[pi-privacy: tool result withheld — privacy-router.json could not be loaded. Fix it (see /privacy-status) and rerun the tool. This call stored and sent nothing from it.]";
+const D017_CONFIG_NOTICE = "pi-privacy: tool result withheld (config could not be loaded, nothing stored by this call)";
+const rawEv = (content: unknown) => ({ type: "tool_result", toolCallId: "call-1", toolName: "read", input: {}, content, isError: false });
+
+async function quiet<T>(fn: () => Promise<T>): Promise<T> {
+  const origError = console.error;
+  console.error = () => {};
+  try { return await fn(); } finally { console.error = origError; }
+}
+
+/** one hook over an invalid privacy-router.json; `config` stays null, so every call fails to load it */
+async function withBadConfigHook(tag: string, fn: (call: (content: unknown, session?: string) => Promise<{ r: unknown; notices: Notice[] }>) => Promise<void>) {
+  const bad = mkdtempSync(join(tmpdir(), "pi-privacy-badcfg-dt3-"));
+  writeFileSync(join(bad, "privacy-router.json"), "{ not json");
+  try {
+    const h = await coldHook(tag, bad);
+    await quiet(() => fn(async (content, session) => {
+      const notices: Notice[] = [];
+      let r: unknown;
+      await assert.doesNotReject(async () => { r = await withDir(bad, () => h(rawEv(content), ctxFor(notices, { session }))); });
+      return { r, notices };
+    }));
+  } finally {
+    rmSync(bad, { recursive: true, force: true });
+  }
+}
+
+for (const [name, content] of [["null", null], ["a string", "plain text with acct " + ACCT]] as [string, unknown][]) {
+  test(`DT-3 D-7 hook: content is not an array (${name}) → D017 gate failed block, one warning`, async () => {
+    const notices: Notice[] = [];
+    let r: unknown;
+    await quiet(async () => {
+      await assert.doesNotReject(async () => { r = await hook(rawEv(content), ctxFor(notices)); });
+    });
+    assert.deepEqual(r, { content: [text(D017_FAILED_BLOCK)] });
+    assert.deepEqual(notices, [{ msg: D017_FAILED_NOTICE, level: "warning" }]);
+  });
+}
+
+test("DT-3 D-7 hook: gate inactive returns undefined before any check, also for non-array content", async () => {
+  const notices: Notice[] = [];
+  assert.equal(await hook(rawEv(null), ctxFor(notices, { active: false })), undefined);
+  assert.equal(await hook(rawEv([null]), ctxFor(notices, { active: false })), undefined);
+  assert.deepEqual(notices, []);
+});
+
+for (const bad of [null, { type: "audio" }, { type: "text", text: 42 }]) {
+  test(`DT-3 D-7 hook: malformed element without an image (${JSON.stringify(bad)}) → D017 gate failed block, store unchanged`, async () => {
+    const notices: Notice[] = [];
+    const before = await storeKeys();
+    let r: unknown;
+    await quiet(async () => {
+      await assert.doesNotReject(async () => { r = await hook(rawEv([bad]), ctxFor(notices)); });
+    });
+    assert.deepEqual(r, { content: [text(D017_FAILED_BLOCK)] });
+    assert.deepEqual(notices, [{ msg: D017_FAILED_NOTICE, level: "warning" }]);
+    assert.deepEqual(await storeKeys(), before);
+  });
+}
+
+test("DT-3 D-7 hook: malformed element next to valid text → D017 gate failed block, text absent", async () => {
+  const notices: Notice[] = [];
+  const t = `malformed sibling acct ${ACCT}`;
+  let r: unknown;
+  await quiet(async () => {
+    await assert.doesNotReject(async () => { r = await hook(rawEv([text(t), { type: "audio" }]), ctxFor(notices)); });
+  });
+  assert.deepEqual(r, { content: [text(D017_FAILED_BLOCK)] });
+  assert.ok(!JSON.stringify(r).includes(ACCT));
+  assert.deepEqual(notices, [{ msg: D017_FAILED_NOTICE, level: "warning" }]);
+});
+
+test("DT-3 D-7 withFailClosed: body throws on text-only content → D017 gate failed block and one notice; throwing notify still gives the block", async () => {
+  const wfc = await loadWfc();
+  await quiet(async () => {
+    const notices: Notice[] = [];
+    const boom = async () => { throw new Error("text path broke"); };
+    const r = await wfc([text(`acct ${ACCT}`)], boom, (msg, level) => notices.push({ msg, level }));
+    assert.deepEqual(r, { content: [text(D017_FAILED_BLOCK)] });
+    assert.deepEqual(notices, [{ msg: D017_FAILED_NOTICE, level: "warning" }]);
+    let r2: unknown;
+    await assert.doesNotReject(async () => { r2 = await wfc([text("t")], boom, () => { throw new Error("notify broke"); }); });
+    assert.deepEqual(r2, { content: [text(D017_FAILED_BLOCK)] });
+  });
+});
+
+test("DT-3 D-7 withFailClosed: body throws with non-array or element-free content → D017 gate failed block", async () => {
+  const wfc = await loadWfc();
+  await quiet(async () => {
+    for (const content of [null, undefined, "s", 7, {}, [], [null, 7, {}]]) {
+      const r = await wfc(content, async () => { throw new Error("x"); }, () => {});
+      assert.deepEqual(r, { content: [text(D017_FAILED_BLOCK)] }, JSON.stringify(content));
+    }
+  });
+});
+
+test("DT-3 D-7 withFailClosed: a non-Error throw value still gives the block", async () => {
+  const wfc = await loadWfc();
+  await quiet(async () => {
+    const hostile = { get message() { throw new Error("getter broke"); } };
+    // a rejection with `hostile` would hang the test runner's error formatter: map it to a marker
+    const settle = (p: Promise<unknown>) => p.catch(() => "rejected");
+    assert.deepEqual(await settle(wfc([text("t")], async () => { throw hostile; }, () => {})), { content: [text(D017_FAILED_BLOCK)] });
+    assert.deepEqual(await settle(wfc([img(DATA_A)], async () => { throw hostile; }, () => {})), { content: [text(D016_BLOCK)] });
+  });
+});
+
+test("DT-3 D-7 hook: config cannot be loaded, text-only result → D017 config block, one warning, text absent", async () => {
+  await withBadConfigHook("dt3-config-text", async (call) => {
+    const { r, notices } = await call([text(`config broken acct ${ACCT}`)]);
+    assert.deepEqual(r, { content: [text(D017_CONFIG_BLOCK)] });
+    assert.ok(!JSON.stringify(r).includes(ACCT) && !JSON.stringify(r).includes("config broken"));
+    assert.deepEqual(notices, [{ msg: D017_CONFIG_NOTICE, level: "warning" }]);
+  });
+});
+
+test("DT-3 D-7 hook: config cannot be loaded, clean text and an allowlist-looking session → D017 config block", async () => {
+  await withBadConfigHook("dt3-config-clean", async (call) => {
+    const { r } = await call([text("clean notes")], SESSION_ALLOWED);
+    assert.deepEqual(r, { content: [text(D017_CONFIG_BLOCK)] });
+  });
+});
+
+test("DT-3 D-7 hook: precedence — config failure over a malformed element ([{type:audio}])", async () => {
+  await withBadConfigHook("dt3-config-audio", async (call) => {
+    const { r, notices } = await call([{ type: "audio" }]);
+    assert.deepEqual(r, { content: [text(D017_CONFIG_BLOCK)] });
+    assert.deepEqual(notices, [{ msg: D017_CONFIG_NOTICE, level: "warning" }]);
+  });
+});
+
+test("DT-3 D-7 hook: null element with an unloadable config → D017 config block, no throw", async () => {
+  await withBadConfigHook("dt3-config-null", async (call) => {
+    const { r } = await call([null]);
+    assert.deepEqual(r, { content: [text(D017_CONFIG_BLOCK)] });
+  });
+});
+
+test("DT-3 D-7 hook: non-array content with an unloadable config → D017 gate failed block (step 2 first)", async () => {
+  await withBadConfigHook("dt3-config-nonarray", async (call) => {
+    const { r } = await call(null);
+    assert.deepEqual(r, { content: [text(D017_FAILED_BLOCK)] });
+  });
+});
+
+test("DT-3 A-4 hook: unloadable config with an image → image path, no allowlist match (D006/D007)", async () => {
+  await withBadConfigHook("dt3-config-image", async (call) => {
+    const { r, notices } = await call([img(DATA_A)], SESSION_ALLOWED);
+    const k = imgKey("", [img(DATA_A)]);
+    assert.deepEqual(r, { content: [text(imgPlaceholder(1, "image/png", 0, k))] });
+    assert.deepEqual(notices, [{ msg: "pi-privacy: tool result withheld (image: 1, image/png)", level: "info" }]);
+    const bad = await call([img(DATA_A, null as unknown as string)]);
+    assert.deepEqual(bad.r, { content: [text(D016_BLOCK)] }); // validation applies on the image path
+  });
 });

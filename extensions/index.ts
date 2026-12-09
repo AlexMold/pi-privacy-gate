@@ -279,12 +279,15 @@ export default function (pi: ExtensionAPI) {
   pi.on("tool_result", async (event, ctx) => {
     if (!gateActive(ctx)) return undefined;
     const notify: ToolResultDeps["notify"] = (message, level) => ctx.ui.notify(message, level);
-    // D016: one catch around the whole body; Pi would keep the ORIGINAL content on a throw
+    // D016/D017 (claim D-7): one catch around the whole body; Pi would keep the ORIGINAL content on a throw
     return withFailClosed(event.content, async () => {
       // config before the allowlist, independent of the detector; a load failure matches no entry
-      try { ensureConfig(); } catch { /* initGate reports the config error */ }
+      // and blocks a result without an image (D017); initGate reports the error on stderr
+      let configFailed = false;
+      try { ensureConfig(); } catch { configFailed = true; }
       return handleToolResult(event, {
         allowed: isAllowed(ctx, event.input),
+        configFailed,
         gate: initGate(),
         notify,
         put,

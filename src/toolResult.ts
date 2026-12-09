@@ -1,5 +1,5 @@
 /**
- * tool_result gate (SPEC A-1/A-2/A-3/A-4, D-1): decides what a tool result puts into context.
+ * tool_result gate (SPEC A-1/A-2/A-3/A-4, D-1, D-7): decides what a tool result puts into context.
  * Pure over its deps so it runs without Pi; extensions/index.ts builds the deps and delegates.
  */
 
@@ -16,6 +16,8 @@ export interface ToolResultEventLike {
 export interface ToolResultDeps {
   /** A-3: the tool call or session is allowlisted (config loaded before this is computed) */
   allowed: boolean;
+  /** D017 (claim D-7): true = privacy-router.json could not be loaded; the extension always sets it */
+  configFailed?: boolean;
   /** null = detector not installed or gate unavailable */
   gate: PrivacyGate | null;
   notify: (message: string, level: "info" | "warning" | "error") => void;
@@ -30,6 +32,11 @@ type Notify = ToolResultDeps["notify"];
 /** D016 row: fixed text, nothing from the tool in it (D022: speaks about this call). */
 export const D016_BLOCK = "[pi-privacy: tool result withheld — image result could not be processed, reason: image. This call stored nothing for privacy_analyze.]";
 export const D016_NOTICE = "pi-privacy: tool result withheld (image: could not be processed, nothing stored by this call)";
+/** D017 rows (claim D-7): fixed text, nothing from the tool in it (D022). */
+export const D017_FAILED_BLOCK = "[pi-privacy: tool result withheld — the privacy gate failed while checking it. This call stored and sent nothing from it.]";
+export const D017_FAILED_NOTICE = "pi-privacy: tool result withheld (gate error, nothing stored by this call)";
+export const D017_CONFIG_BLOCK = "[pi-privacy: tool result withheld — privacy-router.json could not be loaded. Fix it (see /privacy-status) and rerun the tool. This call stored and sent nothing from it.]";
+export const D017_CONFIG_NOTICE = "pi-privacy: tool result withheld (config could not be loaded, nothing stored by this call)";
 
 /** D024: a notice never throws out of the hook; the returned block must not depend on ui.notify. */
 function notifySafely(notify: Notify, message: string, level: "info" | "warning" | "error"): void {
@@ -44,6 +51,12 @@ function logSafely(build: () => string): void {
 /** Error text for a notice, computed before `put` so nothing after `put` can throw (D024). */
 function errorText(e: unknown): string {
   try { return `${(e as Error).message}`; } catch { return "unknown error"; }
+}
+
+/** One fixed text block and one guarded `warning` notice (D016/D017 rows); never throws. */
+function blocked(block: string, notice: string, notify: Notify): { content: TextContent[] } {
+  notifySafely(notify, notice, "warning");
+  return { content: [{ type: "text", text: block }] };
 }
 
 /** null-safe "is this element an image block" (delta step 3 and the catch path): never throws. */
@@ -72,34 +85,45 @@ function elementShape(e: unknown): ElementShape {
 }
 
 /**
- * D016 catch (DT-2) around the extension's whole hook body: returns `body()`'s result; when it
- * throws and ≥1 element is an image, returns the D016 block with one guarded `warning` notice.
+ * Fail-closed catch (D016, D017; claim D-7) around the extension's whole hook body: returns
+ * `body()`'s result; when it throws, returns the D016 block if ≥1 element is an image, else the
+ * D017 "gate failed" block, each with one guarded `warning` notice. Never throws itself.
  * Pi keeps the ORIGINAL content when a handler throws, so this block is the fail-closed path.
  */
 export async function withFailClosed<R>(content: unknown, body: () => Promise<R>, notify: Notify): Promise<R | { content: TextContent[] }> {
   try {
     return await body();
   } catch (e) {
-    // no image element: rethrown unchanged, pre-change behaviour; DT-3 adds the D017 rows here
-    if (!hasImageElement(content)) throw e;
-    logSafely(() => `pi-privacy: image tool result blocked (D016): ${errorText(e)}`);
-    notifySafely(notify, D016_NOTICE, "warning");
-    return { content: [{ type: "text", text: D016_BLOCK }] };
+    if (hasImageElement(content)) {
+      logSafely(() => `pi-privacy: image tool result blocked (D016): ${errorText(e)}`);
+      return blocked(D016_BLOCK, D016_NOTICE, notify);
+    }
+    logSafely(() => `pi-privacy: tool result blocked, gate failed (D017): ${errorText(e)}`);
+    return blocked(D017_FAILED_BLOCK, D017_FAILED_NOTICE, notify);
   }
 }
 
+/**
+ * Evaluation order of the delta (first match wins; step 1, gate inactive, is the extension's):
+ * 2 non-array content → D017 gate failed; 3 config failure without an image → D017 config row
+ * (with an image → the image path, no allowlist match); 4 allowlist (A-3); 5 validation;
+ * 6 image path (A-4) or text path (A-1/A-2/D-1).
+ */
 export async function handleToolResult(event: ToolResultEventLike, deps: ToolResultDeps): Promise<ToolResultReplacement> {
-  if (deps.allowed) return undefined;
+  const raw: unknown = event.content;
+  if (!Array.isArray(raw)) return blocked(D017_FAILED_BLOCK, D017_FAILED_NOTICE, deps.notify);
+  if (deps.configFailed && !hasImageElement(raw)) return blocked(D017_CONFIG_BLOCK, D017_CONFIG_NOTICE, deps.notify);
+  if (deps.allowed && !deps.configFailed) return undefined; // a load failure matches no allowlist entry
 
-  // Validation before any `put` (D016, D021), no reliance on a throw: an invalid image block, or
-  // a malformed element next to an image, blocks the whole result with the fixed D016 row.
-  const elements = event.content as unknown[];
-  const shapes = elements.map(elementShape);
+  // Validation before any `put` (D016, D021, D023), no reliance on a throw: an invalid image block,
+  // or a malformed element next to an image, gets the D016 row; a malformed element with no image
+  // block gets the D017 "gate failed" row (shape allowlist: future Pi content types block).
+  const shapes = (raw as unknown[]).map(elementShape);
   const anyImage = shapes.some((s) => s === "image" || s === "invalid_image");
   if (anyImage && shapes.some((s) => s === "invalid_image" || s === "malformed")) {
-    notifySafely(deps.notify, D016_NOTICE, "warning");
-    return { content: [{ type: "text", text: D016_BLOCK }] };
+    return blocked(D016_BLOCK, D016_NOTICE, deps.notify);
   }
+  if (!anyImage && shapes.includes("malformed")) return blocked(D017_FAILED_BLOCK, D017_FAILED_NOTICE, deps.notify);
 
   const textBlocks = event.content.filter((b): b is TextContent => b.type === "text");
   const full = textBlocks.map((b) => b.text).join("\n");

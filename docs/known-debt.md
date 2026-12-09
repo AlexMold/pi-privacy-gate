@@ -21,7 +21,6 @@
 | spec-critic pass10 F4 | tool-result-images | "config cannot be loaded" not defined for a missing file (loadConfig returns defaults then, so no block); no scenario pins it | DEGRADE |
 | spec-critic pass12 F3 | tool-result-images | No single line records user approval of the full revision 12 text; approvals are per decision (D022-D025) | DEGRADE |
 | spec-critic pass12 F4 | tool-result-images | DT-1, DT-2, DT-3 titles contain "and"; DT-2 holds validation and the catch wrapper | DEGRADE |
-| C1/C6 (DT-1 code-reviewer F1) | tool-result-images | Tasks 3, 4 and DT-* stay uncommitted, so `git diff HEAD` per task holds earlier tasks too; reviewers scope by label only | DEGRADE |
 | T3 (DT-1 code-reviewer F3, test-engineer T3) | tool-result-images | Test "hostile and allowlisted mimeTypes mix in block order" asserts the notice only, not the placeholder | DEGRADE |
 | T2/T4 (DT-1 test-engineer, security-auditor S6-O1) | tool-result-images | No direct test of `imageMimesText` with a non-string mimeType (42, null, undefined) → `unknown`; DT-2 validation rejects these before the helper | DEGRADE |
 | S4 (DT-1 security-auditor S4-O2) | tool-result-images | The raw (possibly hostile) mimeType stays in the side-store; task 6 must not copy it into any text sent outside the local model | DEGRADE |
@@ -30,3 +29,10 @@
 | T2 (DT-2 test-engineer F2) | tool-result-images | No test for a throwing `console.error` inside the `withFailClosed` catch path (`logSafely` guard) | DEGRADE |
 | T4 (DT-2 test-engineer F3) | tool-result-images | Throwing-notify (D024) is tested on the image and text-withhold paths only; detector_down, redact and text+image paths are not | DEGRADE |
 | T4 (DT-2 test-engineer F5) | tool-result-images | No test pins that an allowlisted call with an invalid image block returns undefined (allowlist before validation) | DEGRADE |
+| C12 (DT-3 code-reviewer F1) | tool-result-images | `ToolResultDeps.configFailed` is optional; a caller that omits it fails open on an unloadable config (only production caller sets it) | DEGRADE |
+| T4 (DT-3 test-engineer F1) | tool-result-images | No test pins step 2 before step 4: non-array content on an allowlisted call must return the D017 "gate failed" block | DEGRADE |
+| T4 (DT-3 test-engineer F2) | tool-result-images | No test pins an allowlisted malformed element (`[null]`, loaded config) returning undefined (allowlist before validation) | DEGRADE |
+| T3 (DT-3 test-engineer F3) | tool-result-images | D017 "gate failed" via an exception is tested only through `withFailClosed` directly; no hook-level test makes a text-path dependency throw | DEGRADE |
+| T4-F1 (task 4 test-engineer) | tool-result-images | Image entries store `categories: ["image"]`; the delta does not require it and no test covers a consumer until task 6 | DEGRADE |
+| T4-F2 (task 4 test-engineer) | tool-result-images | No test makes `put` throw; since DT-2 `withFailClosed` returns the D016 block, but "stored nothing" may be false if `put` threw after `Map.set` (D024 named limit) | DEGRADE |
+| T4-F3 (task 4 test-engineer) | tool-result-images | Mutation check notRun on tasks 4, DT-1..DT-3: StrykerJS is not configured | DEGRADE |

@@ -108,3 +108,29 @@ exit=0
 Claim Register has 18 claims: L-1, L-2, L-3, A-1, A-2, A-3, A-4, D-1, D-2, D-3, D-4, D-5, D-6, E-1, E-2, E-3, E-4, E-5
 claim lint: OK
 exit=0
+
+gates@053156d+worktree (re-run for the task 4 fix checkbox: security-auditor recheck of S4/S6 after DT-1, DT-2, DT-3): node --test test/toolResult.test.ts; npm test; npm run lint:claims (no lint/typecheck/build scripts; no structural config; StrykerJS not configured → mutation check notRun)
+--- node --test test/toolResult.test.ts
+ℹ tests 72
+ℹ suites 0
+ℹ pass 72
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 171.813083
+exit=0
+--- npm test
+ℹ tests 153
+ℹ suites 0
+ℹ pass 153
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5167.89225
+exit=0
+--- npm run lint:claims
+Claim Register has 19 claims: L-1, L-2, L-3, A-1, A-2, A-3, A-4, D-1, D-2, D-3, D-4, D-5, D-6, D-7, E-1, E-2, E-3, E-4, E-5
+claim lint: OK
+exit=0

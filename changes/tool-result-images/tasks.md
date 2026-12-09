@@ -28,7 +28,7 @@ Verify: `node --test test/toolResult.test.ts && npm test && npm run lint:claims`
 
 ### 4. Image withhold in the handler (A-4) — risk: high, size: M
 - [x] Image check after the allowlist, before the gate; placeholder and notice strings per the delta; store with images (Phase 6: code-reviewer DEGRADE, test-engineer DEGRADE, web-performance-auditor PASS; security-auditor BLOCK S4/S6 is carried by the fix checkbox below per the approved build order; optional findings go to known-debt when the fix checkbox closes)
-- [ ] Fix S4, S6 (class: tool-supplied image fields): closes when DT-1 and DT-2 are [x] and a security-auditor re-run on task 4 returns PASS or DEGRADE (DT-1 and DT-2 depend on task 3 and on task 4's code checkbox, not on this fix checkbox)
+- [x] Fix S4, S6 (class: tool-supplied image fields): closes when DT-1 and DT-2 are [x] and a security-auditor re-run on task 4 returns PASS or DEGRADE (DT-1 and DT-2 depend on task 3 and on task 4's code checkbox, not on this fix checkbox) (security-auditor re-run 2026-12-09: PASS, reviews/security-auditor-task-4.md; cycle-0 BLOCK kept as reviews/security-auditor-task-4-cycle0.md; task 4 optionals in docs/known-debt.md)
 Acceptance: delta scenarios "image-only", "text with PII plus an image", "clean text plus an image", "two images" pass (single placeholder, image data absent, one `info` notice, scan fn called 0 times) · "detector absent or down" passes · "allowlisted" and "allowlisted while the detector is not installed" return `undefined`
 Verify: `node --test test/toolResult.test.ts` · Depends: 2, 3 · Files: src/toolResult.ts, src/gate.ts, test/toolResult.test.ts
 
@@ -91,9 +91,9 @@ Verify: `node --test test/toolResult.test.ts` · Depends: 3, 4 (code checkbox) �
 ### DT-3. Text path and config failures fail closed (D-7) — risk: high, size: M — APPROVED 2026-12-09 (D017, D018, D022, D023)
 Limit class: content-element shape allowlist (D023): only text with a string `text` and image elements are valid; future Pi content types block until supported.
 Source: run 2 stop report ("outside this change"); user chose to include it here.
-- [ ] The two D017 rows: the hook catch returns the "gate failed" row when no element is an image; "content is not an array" and "config could not be loaded" per the evaluation order; add claim row D-7 to SPEC.md with the D025 text and cite it in the new tests
+- [x] The two D017 rows: the hook catch returns the "gate failed" row when no element is an image; "content is not an array" and "config could not be loaded" per the evaluation order; add claim row D-7 to SPEC.md with the D025 text and cite it in the new tests (Phase 6: DEGRADE — security-auditor PASS, web-performance-auditor PASS, code-reviewer DEGRADE, test-engineer DEGRADE; optionals in docs/known-debt.md)
 Acceptance: scenarios "exception on the text path", "config cannot be loaded", "malformed element without an image" (3 cases, incl. `text:42`), "precedence of config failure over a malformed element" and "content is not an array", "null element with an unloadable config" pass (hook harness; "exception on the text path" through `withFailClosed` directly) · task 3 regression tests unchanged except the invalid-config cold test, which now expects the D017 block (spec basis: D017) · `npm run lint:claims` exits 0 and `grep -c "^| D-7 " SPEC.md` = 1
 Verify: `node --test test/toolResult.test.ts && npm test && npm run lint:claims` · Depends: DT-2 · Files: extensions/index.ts, src/toolResult.ts, test/toolResult.test.ts, SPEC.md
 
 ### Checkpoint after tasks 3-4 and DT-1..DT-3
-- [ ] `npm test` and `npm run lint:claims` green · text-only regression tests from task 3 unchanged except the D017 cases · task 4 fix checkbox closed · human review before continuing (runs before task 5)
+- [x] `npm test` and `npm run lint:claims` green · text-only regression tests from task 3 unchanged except the D017 cases · task 4 fix checkbox closed · human review before continuing (runs before task 5) (user ok 2026-12-09)
