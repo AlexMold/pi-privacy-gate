@@ -1,4 +1,4 @@
-# Delta: tool-result-gate (tool-result-images, revision 14 — discovered tasks DT-1..DT-5)
+# Delta: tool-result-gate (tool-result-images, revision 15 — discovered tasks DT-1..DT-5, ship fix (D031))
 
 Capability `tool-result-gate` is NEW: `specs/tool-result-gate/spec.md` does not exist yet.
 Baseline for unchanged gate behaviour is legacy `SPEC.md` (A-1..A-3, D-1..D-5).
@@ -68,7 +68,12 @@ and the system SHALL emit exactly one `ui.notify` at level `info`:
 
 ### Requirement: Distinct image results stay distinct in the side-store
 The side-store key SHALL be derived from the text and from every image's `mimeType` and
-`data`; a text-only entry SHALL keep the key `sha256(content)` (first 16 hex chars).
+`data`; a text-only entry SHALL keep the key `sha256(content)` (first 16 hex chars);
+an entry with at least one image SHALL have the key sha256 over the byte
+0xFF (a byte no UTF-8 string contains, so it never equals any text-only key's input),
+then for `content` and for each image's `mimeType` and `data` in block order the field's
+UTF-8 byte length as 8-byte big-endian followed by its UTF-8 bytes (first 16 hex chars).
+An entry with `images` undefined or `[]` is text-only. Two entries whose fields differ as UTF-8 bytes or in image count never share a key (D031); strings that differ only in lone surrogates encode alike (U+FFFD) and may share one.
 Image size SHALL be counted as the length of the base64 `data` string in characters.
 The total over the stored entries SHALL stay ≤ 67,108,864 characters (64 Mi) per session,
 except as stated for a single oversized entry below. On a put, the system SHALL evict the
@@ -93,6 +98,14 @@ newest. `ts` is informational and is not used for eviction.
 #### Scenario: same result withheld twice
 - **WHEN** the same image result is put twice
 - **THEN** both puts return the same key, the counted total equals one copy of its images, and the entry is the newest (evicted last)
+
+#### Scenario: boundary shift does not collide (D031)
+- **WHEN** entry A is `content:"x"` with one image `{mimeType:"image/png", data:"AAA"}` and entry B is `content:"ximage/png"` with one image `{mimeType:"", data:"AAA"}`
+- **THEN** `put` returns different keys and `get` on A's key still returns A
+
+#### Scenario: text-only entry never equals an image entry key (D031)
+- **WHEN** a text-only entry's content equals the concatenation of an image entry's `content`, `mimeType` and `data`
+- **THEN** the two keys differ and both entries stay readable
 
 ### Requirement: Image analysis requires a local model with image input (D-6)
 `supportsImages(model)` SHALL be true only when the registry model's `input` contains

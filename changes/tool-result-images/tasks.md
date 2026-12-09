@@ -1,4 +1,4 @@
-# Tasks — tool-result-images (revision 14)
+# Tasks — tool-result-images (revision 15)
 
 Status: APPROVED 2026-12-09 (baseline revision 5); discovered tasks DT-1..DT-5 approved 2026-12-09 (D015-D027; D015, D018 and D020 superseded).
 Build order: 1, 2, 3, 4 (code), DT-1, DT-2, (checkpoint after DT-1 and DT-2), DT-3, then task 4's fix checkbox closes with a security-auditor re-run, then the checkpoint after tasks 3-4 and DT tasks, then DT-4, DT-5 and their checkpoint, then 5, 6, 7.
@@ -116,4 +116,14 @@ RED reason: the gate-null text result returns `undefined` (text passes unscanned
 
 ### Checkpoint after DT-4 and DT-5
 - [x] `npm test` and `npm run lint:claims` green · human review before continuing (runs before task 5) (user ok 2026-12-09; S6-F2 unbounded text stays debt by user decision)
+
+## Ship remediation
+
+### Fix T4 (cycle 1, class: store key) — risk: high, size: S — APPROVED 2026-12-09 (D031)
+Source: reviews/test-engineer-ship.md F1 (required); same mechanism as known-debt O3 (the closer deletes that row).
+- [ ] `keyOf` in `src/store.ts` per the delta (D031); text-only keys unchanged; tests for scenarios "boundary shift does not collide (D031)" and "text-only entry never equals an image entry key (D031)" in `test/store.test.ts`, citing claim A-4
+Acceptance: both scenarios pass; every existing store and toolResult test passes unchanged · `grep -c "spec-critic O3" docs/known-debt.md` = 0
+Verify: `node --test test/store.test.ts && npm test && npm run lint:claims` · Depends: 2 · Files: src/store.ts, test/store.test.ts, docs/known-debt.md
+RED reason: both entries get the same key and B overwrites A.
+Re-run after the fix: test-engineer and security-auditor (ship label) only.
 

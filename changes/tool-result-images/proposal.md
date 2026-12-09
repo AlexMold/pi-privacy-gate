@@ -67,9 +67,11 @@ path instead of passing unscanned (revision 13, D027).
 
 ## Data design
 - Store: in-memory, session-scoped `Map` (unchanged).
-- Key: sha256 over `content` + for each image `mimeType` + `data`, first 16 hex chars.
-  Text-only entries keep exactly the current key (`sha256(content)`), so existing keys and
-  tests are unchanged.
+- Key: text-only entries keep exactly the current key (`sha256(content)`), so existing keys
+  and tests are unchanged. Image-holding entries (D031, ship fix): sha256 over byte 0xFF,
+  then each field (`content`, then per image `mimeType`, `data`) as 8-byte big-endian UTF-8
+  length + UTF-8 bytes; first 16 hex chars. 0xFF never occurs in UTF-8, so no text-only
+  key can equal an image key, and the length prefix rules out boundary shifts.
 - Bound (PROPOSED, user decision at approval): total base64 `data` length of stored images
   ≤ 67,108,864 characters (64 Mi) per session. A put evicts the oldest image-holding entries,
   never itself, until the total fits; a single entry above the bound is kept alone.
@@ -264,3 +266,6 @@ pass14: 3 findings (1 required F1, 2 optional F2-F3), mechanical (a debt citatio
 - F1 → known-debt row "context hook, null gate"; DT-5 cites it; the delta names the gap
 - F2, F3 → DEGRADE rows
 recheck: mechanical, no pass
+### revision 15 (ship fix, 2026-12-09)
+- ship test-engineer F1 (T4, required): key collision by boundary shift, probe-confirmed; user chose /fix (D031); closes known-debt O3
+- spec-critic pass15: 5 findings (2 required F1-F2 structural, 3 optional) → reviews/spec-critic-spec-pass15.md; F1 scenarios moved under their requirement, F2 `Depends: 2`, F3 wording ("at least one image", lone-surrogate limit named), F5 D030 rows → DEGRADE, F4 → debt row; recheck: mechanical, no pass

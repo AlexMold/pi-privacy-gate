@@ -1,0 +1,11 @@
+gates@2caecf4: npm test; npm run lint:claims; base 1a8f678 (whole change). No lint/typecheck/build scripts in package.json → notRun. StrykerJS not configured → mutation notRun.
+--- npm test
+ℹ tests 180
+ℹ pass 180
+ℹ fail 0
+exit: 0
+--- npm run lint:claims
+claim lint: OK
+exit: 0
+--- typecheck/lint/build: notRun (no scripts)
+--- mutation (StrykerJS): notRun (not configured)
