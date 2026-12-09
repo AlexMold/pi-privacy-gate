@@ -33,7 +33,7 @@ Acceptance: delta scenarios "image-only", "text with PII plus an image", "clean 
 Verify: `node --test test/toolResult.test.ts` · Depends: 2, 3 · Files: src/toolResult.ts, src/gate.ts, test/toolResult.test.ts
 
 ### Checkpoint after tasks 3-4
-- [ ] Runs after DT-3 (folded into "Checkpoint after tasks 3-4 and DT-1..DT-3" below), because task 4 closes only with DT-1 and DT-2
+- [x] Runs after DT-3 (folded into "Checkpoint after tasks 3-4 and DT-1..DT-3" below), because task 4 closes only with DT-1 and DT-2 (closed with that checkpoint, user ok 2026-12-09)
 
 ### 5. Image notice for the local model (D-6) — risk: normal, size: M
 - [x] `supportsImages(model)` and `imageNotice(cfg, find)` in src/vision.ts; wired into `/privacy on` (after the gate-ON notice, config loaded with failure → no notice) and `/privacy-status` (after the D-2 check); add `vision.test.ts` to `GATE_TEST_FILES` (Phase 6: DEGRADE — adversarial F1-F3 optional, docs/known-debt.md; reviews/adversarial-task-5.md)
@@ -41,7 +41,7 @@ Acceptance: delta scenarios "text-only local model", "model not in the registry"
 Verify: `node --test test/vision.test.ts && npm run lint:claims; grep -n "imageNotice(" extensions/index.ts` · Depends: 1 · Files: src/vision.ts, extensions/index.ts, test/vision.test.ts, scripts/lint-claims.ts
 
 ### 6. privacy_analyze over stored images — risk: high, size: M
-- [ ] `LocalCompleteFn` gains optional `images`; `analyzeWithheld` gains optional last argument `resolveImageSupport` (delta signature); the extension implements the resolver with the existing lookup + one refresh + `supportsImages`, and builds the user message with `buildAnalyzeMessage` (src/analyze.ts) (Phase 6: DEGRADE — security-auditor PASS, web-performance-auditor PASS, code-reviewer DEGRADE, test-engineer DEGRADE; optionals in docs/known-debt.md; checkbox stays open until the manual image-capable-model run at the checkpoint after tasks 5-7)
+- [x] `LocalCompleteFn` gains optional `images`; `analyzeWithheld` gains optional last argument `resolveImageSupport` (delta signature); the extension implements the resolver with the existing lookup + one refresh + `supportsImages`, and builds the user message with `buildAnalyzeMessage` (src/analyze.ts) (Phase 6: DEGRADE — security-auditor PASS, web-performance-auditor PASS, code-reviewer DEGRADE, test-engineer DEGRADE; optionals in docs/known-debt.md; checkbox stays open until the manual image-capable-model run at the checkpoint after tasks 5-7) (manual run notRun by user decision D030; reviews/manual-checkpoint.md)
 Acceptance: scenarios "image-capable local model" and "mixed entry" pass (diffMask on `content`) · scenarios "text-only local model", "local model not found" and "unknown key" pass in test/analyze.test.ts with a fake resolver (completion / resolver called 0 times as stated) · scenario "message with images" passes, and `grep -c "buildAnalyzeMessage(" extensions/index.ts` = 1; existing text-only analyze tests unchanged and green
 Verify: `node --test test/analyze.test.ts && npm test` · Depends: 2, 5 · Files: src/analyze.ts, extensions/index.ts, test/analyze.test.ts
 
@@ -52,10 +52,10 @@ Acceptance: `grep -c "^## Images in tool results" README.md` = 1 · `grep -c "do
 Verify: `grep -n -A15 "^## Images in tool results" README.md` · Depends: 5, DT-5 · Files: README.md
 
 ### Checkpoint after tasks 5-7
-- [ ] `npm test` and `npm run lint:claims` green
-- [ ] Manual run with a local model whose `input` contains `"image"` (scenario "real image-capable model"): one question about a withheld PNG with a known word; answer recorded in `changes/tool-result-images/reviews/manual-checkpoint.md`. If no such model is available, record `notRun` and the reason there; the task 6 checkbox then stays open
-- [ ] Manual run, `pi -e ./` on `pi-privacy/auto` with a text-only local model: a tool returning an image shows one `info` notice and the placeholder; `/privacy on` shows the gate-ON notice, then the image warning, once; `/privacy-status` shows the image warning once, before the gate ON/OFF line. Result recorded in `changes/tool-result-images/reviews/manual-checkpoint.md`
-- [ ] human review
+- [x] `npm test` and `npm run lint:claims` green (180/180, lint OK @2eef381)
+- [x] Manual run with a local model whose `input` contains `"image"` (scenario "real image-capable model"): one question about a withheld PNG with a known word; answer recorded in `changes/tool-result-images/reviews/manual-checkpoint.md`. If no such model is available, record `notRun` and the reason there; the task 6 checkbox then stays open (notRun, D030)
+- [x] Manual run, `pi -e ./` on `pi-privacy/auto` with a text-only local model: a tool returning an image shows one `info` notice and the placeholder; `/privacy on` shows the gate-ON notice, then the image warning, once; `/privacy-status` shows the image warning once, before the gate ON/OFF line. Result recorded in `changes/tool-result-images/reviews/manual-checkpoint.md` (notRun, D030)
+- [x] human review (user: "закрываем" 2026-12-09, D030)
 
 ## Testing Strategy
 - Unit tests with `node --test`; each new gate test file cites its claim IDs (A-4, D-6, D-3, A-3, D-1) and is listed in `GATE_TEST_FILES` by the task that creates it.
