@@ -38,6 +38,39 @@ If the detector is not running, the request is **blocked** — never sent unreda
 /privacy status   what is active
 ```
 
+## Images in tool results
+
+The detector reads text, not pixels. So while the gate is on, every tool result that holds
+an image — a screenshot, a rendered page — is **withheld unscanned**, whole: the images and
+any text next to them stay on your machine, the cloud model sees a placeholder with a key,
+and you get one notice.
+
+To answer questions about a withheld image, `privacy_analyze` needs a local model with image
+input. Pi reads that from the model's `input` list; for a vision model you declared
+yourself, set `"input": ["text", "image"]` on its entry in `~/.pi/agent/models.json`. With a
+text-only local model, `/privacy on` and `/privacy-status` warn:
+
+```
+pi-privacy: local model <provider>/<model> does not accept images — images in tool results stay withheld, but privacy_analyze cannot read them
+```
+
+and `privacy_analyze` refuses image results without sending anything anywhere. Its answer is
+re-scanned as usual, but numbers read from an image are caught only by the detector: the
+verbatim-diff backstop needs text to compare against.
+
+If a tool returns images you are happy to share (a browser or desktop tool, say), let them
+through with `/privacy-allow session:<id>`, or `/privacy-allow file:<path>` for one file.
+
+Images you paste into your own messages are **not** covered: they reach the cloud model as is.
+
+The tool-result gate also fails closed when it cannot do its job:
+
+- While the gate is on, an unloadable `privacy-router.json` blocks every tool result until you fix the file (`/privacy-status` shows the error).
+  The gate reads the file when it first needs it and keeps the first copy that loads, so a
+  later edit — even one that breaks the file — has no effect on the gate until you restart
+  Pi (a successful `/privacy-allow` also reloads it).
+- If the detector is not installed — that is, before /privacy-setup — or fails to start, text tool results are withheld while the gate is on (`pi-privacy/auto`), like images.
+
 ## Configure
 
 Everything lives in `~/.pi-privacy/privacy-router.json`. Two settings are worth your
@@ -122,7 +155,9 @@ detector's port is `detector.port` → `PI_PRIVACY_PORT` → `18080`.
 - **Context Pi injects.** Memory, AGENTS.md and skills are sent as-is. Whatever you put in
   your agent's memory goes to the cloud.
 - **Your disk.** The gate guards the way out, not the files on your machine.
-- **Images in tool results.** v1 scans text only.
+- **What an image shows.** Images are never scanned: in tool results they are withheld
+  whole ([Images in tool results](#images-in-tool-results)); images in your own messages
+  are sent as is.
 - **Paraphrase and computed values.** The detector finds PII spans, not meaning. If a
   question about a withheld file produces a *derived* answer ("the total minus tax" =
   a number the document never contains), no span classifier can catch it. `privacy_analyze`

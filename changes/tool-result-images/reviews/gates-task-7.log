@@ -1,0 +1,67 @@
+gates@a61131f+worktree: 4 acceptance greps on README.md; npm test; npm run lint:claims (text-only task: README.md; no lint/typecheck/build scripts; risk: normal → no TDD, no StrykerJS). git diff README.md sha1 f5d7d4567c2e
+--- grep -c "^## Images in tool results" README.md
+1
+exit: 0
+--- grep -c "does not accept images — images in tool results stay withheld, but privacy_analyze cannot read them" README.md
+1
+exit: 0
+--- grep -c "privacy-router.json.*blocks every tool result" README.md
+1
+exit: 0
+--- grep -c "before /privacy-setup" README.md
+1
+exit: 0
+--- grep -n -A15 "^## Images in tool results" README.md (task Verify)
+41:## Images in tool results
+42-
+43-The detector reads text, not pixels. So while the gate is on, every tool result that holds
+44-an image — a screenshot, a rendered page — is **withheld unscanned**, whole: the images and
+45-any text next to them stay on your machine, the cloud model sees a placeholder with a key,
+46-and you get one notice.
+47-
+48-To answer questions about a withheld image, `privacy_analyze` needs a local model with image
+49-input. Pi reads that from the model's `input` list; for a vision model you declared
+50-yourself, set `"input": ["text", "image"]` on its entry in `~/.pi/agent/models.json`. With a
+51-text-only local model, `/privacy on` and `/privacy-status` warn:
+52-
+53-```
+54-pi-privacy: local model <provider>/<model> does not accept images — images in tool results stay withheld, but privacy_analyze cannot read them
+55-```
+56-
+--- npm test
+ℹ tests 180
+ℹ pass 180
+ℹ fail 0
+exit: 0
+--- npm run lint:claims
+claim lint: OK
+exit: 0
+
+red@a61131f+worktree (Fix C2, cycle 1): grep -c "keeps the first copy" README.md — README does not yet state that the gate keeps the first config copy that loads (adversarial-task-7 F1)
+0
+exit: 1
+
+gates@a61131f+worktree (Fix C2, cycle 1 GREEN): grep RED/GREEN pin; 4 acceptance greps; npm test; npm run lint:claims. git diff README.md sha1 7d9621a885d3
+--- grep -c "keeps the first copy" README.md
+1
+exit: 0
+--- grep -c "^## Images in tool results" README.md
+1
+exit: 0
+--- grep -c "does not accept images — images in tool results stay withheld, but privacy_analyze cannot read them" README.md
+1
+exit: 0
+--- grep -c "privacy-router.json.*blocks every tool result" README.md
+1
+exit: 0
+--- grep -c "before /privacy-setup" README.md
+1
+exit: 0
+--- npm test
+ℹ tests 180
+ℹ pass 180
+ℹ fail 0
+exit: 0
+--- npm run lint:claims
+claim lint: OK
+exit: 0

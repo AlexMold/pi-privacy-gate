@@ -1,0 +1,108 @@
+red@a61131f+worktree: node --test test/analyze.test.ts (task 6 tests appended to test/analyze.test.ts; src/analyze.ts and extensions/index.ts not yet changed; existing analyze tests unchanged). test/analyze.test.ts sha1 1cdfa2bbac3e
+red reason: the completion receives no images (calls[0].images undefined), a text-only / not-found model is still called (calls.length 1, no isError), no resolver → completion still called, a throwing resolver is never called, buildAnalyzeMessage is not a function. Guards that pass already: unknown key (resolver 0 calls), text-only entry (output as before), and the 8 pre-existing tests.
+--- node --test test/analyze.test.ts (RED)
+✔ returns masked answer for a stored file (0.641708ms)
+✔ errors on unknown fileRef (0.04025ms)
+✔ fail-closed when rescan cannot verify the answer (D-3) (0.061083ms)
+✔ diffMask masks literal numbers echoed from the source (D-3 layer-1) (0.027417ms)
+✔ diffMask leaves computed numbers absent from the source (known limit) (0.03375ms)
+✔ diffMask ignores runs shorter than the minimum (0.024375ms)
+✔ env fallback defaults to ollama/qwen (0.024292ms)
+✔ system prompt instructs factual answers from the document only (0.023417ms)
+✖ D-6 scenario 'image-capable local model': the completion receives the image; answer is re-scanned (D-3) (0.574084ms)
+✖ D-6 D-3 scenario 'mixed entry': layer-1 diff masks the account run from the text content (0.136292ms)
+✖ D-6 scenario 'text-only local model': exact error, isError, completion called 0 times (0.106542ms)
+✖ D-6 scenario 'text-only local model' with two images: <N> = 2 (0.084792ms)
+✖ D-6 scenario 'local model not found': exact error, isError, completion called 0 times (0.059167ms)
+✔ D-6 scenario 'unknown key': existing error, resolver called 0 times (0.023083ms)
+✔ D-6 text-only entry: resolver called 0 times, completion gets no images, output as before (D-3) (0.037875ms)
+✖ D-6 image entry and no resolver passed: fail-closed, completion called 0 times (0.058292ms)
+✖ D-6 resolver throws: the error propagates, completion called 0 times (0.097875ms)
+✖ D-6 scenario 'message with images': buildAnalyzeMessage (0.028875ms)
+ℹ tests 18
+ℹ suites 0
+ℹ pass 10
+ℹ fail 8
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 82.602959
+✖ failing tests:
+✖ D-6 scenario 'image-capable local model': the completion receives the image; answer is re-scanned (D-3) (0.574084ms)
+✖ D-6 D-3 scenario 'mixed entry': layer-1 diff masks the account run from the text content (0.136292ms)
+✖ D-6 scenario 'text-only local model': exact error, isError, completion called 0 times (0.106542ms)
+✖ D-6 scenario 'text-only local model' with two images: <N> = 2 (0.084792ms)
+✖ D-6 scenario 'local model not found': exact error, isError, completion called 0 times (0.059167ms)
+✖ D-6 image entry and no resolver passed: fail-closed, completion called 0 times (0.058292ms)
+✖ D-6 resolver throws: the error propagates, completion called 0 times (0.097875ms)
+  AssertionError [ERR_ASSERTION]: Missing expected rejection.
+✖ D-6 scenario 'message with images': buildAnalyzeMessage (0.028875ms)
+  TypeError [Error]: analyzeModule.buildAnalyzeMessage is not a function
+
+gates@a61131f+worktree: node --test test/analyze.test.ts; npm test; npm run lint:claims; grep -c "buildAnalyzeMessage(" extensions/index.ts (no lint/typecheck/build scripts; no dependency-cruiser/ast-grep/knip config; StrykerJS not configured → mutation check notRun). test/analyze.test.ts sha1 1cdfa2bbac3e (same as red@ → not edited since RED). worktree diff+task-5-new-files sha1 f6f9f547e329
+--- node --test test/analyze.test.ts (GREEN)
+✔ returns masked answer for a stored file (0.68475ms)
+✔ errors on unknown fileRef (0.042708ms)
+✔ fail-closed when rescan cannot verify the answer (D-3) (0.062875ms)
+✔ diffMask masks literal numbers echoed from the source (D-3 layer-1) (0.027208ms)
+✔ diffMask leaves computed numbers absent from the source (known limit) (0.024875ms)
+✔ diffMask ignores runs shorter than the minimum (0.020291ms)
+✔ env fallback defaults to ollama/qwen (0.022917ms)
+✔ system prompt instructs factual answers from the document only (0.024ms)
+✔ D-6 scenario 'image-capable local model': the completion receives the image; answer is re-scanned (D-3) (0.3065ms)
+✔ D-6 D-3 scenario 'mixed entry': layer-1 diff masks the account run from the text content (0.097084ms)
+✔ D-6 scenario 'text-only local model': exact error, isError, completion called 0 times (0.046667ms)
+✔ D-6 scenario 'text-only local model' with two images: <N> = 2 (0.03375ms)
+✔ D-6 scenario 'local model not found': exact error, isError, completion called 0 times (0.030792ms)
+✔ D-6 scenario 'unknown key': existing error, resolver called 0 times (0.021375ms)
+✔ D-6 text-only entry: resolver called 0 times, completion gets no images, output as before (D-3) (0.039542ms)
+✔ D-6 image entry and no resolver passed: fail-closed, completion called 0 times (0.033416ms)
+✔ D-6 resolver throws: the error propagates, completion called 0 times (0.156125ms)
+✔ D-6 scenario 'message with images': buildAnalyzeMessage (0.038709ms)
+ℹ tests 18
+ℹ suites 0
+ℹ pass 18
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 83.019042
+exit: 0
+--- npm test
+ℹ tests 180
+ℹ suites 0
+ℹ pass 180
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5145.418792
+exit: 0
+--- npm run lint:claims
+Claim Register has 19 claims: L-1, L-2, L-3, A-1, A-2, A-3, A-4, D-1, D-2, D-3, D-4, D-5, D-6, D-7, E-1, E-2, E-3, E-4, E-5
+claim lint: OK
+exit: 0
+--- grep -n "buildAnalyzeMessage" extensions/index.ts
+14:import { analyzeWithheld, buildAnalyzeMessage, type LocalCompleteFn, type ResolveImageSupportFn } from "../src/analyze.ts";
+364:        const resp = await ctx.modelRegistry.streamSimple(model, { systemPrompt: system, messages: [{ role: "user", content: buildAnalyzeMessage(user, images) }] }).result();
+exit: 0
+--- grep -c "buildAnalyzeMessage(" extensions/index.ts
+1
+exit: 0
+--- git diff --stat a61131f (task 5 + task 6 worktree; task 5 files listed for completeness)
+ changes/tool-result-images/tasks.md |   2 +-
+ docs/known-debt.md                  |   3 +
+ extensions/index.ts                 |  27 ++++++--
+ scripts/lint-claims.ts              |   2 +-
+ src/analyze.ts                      |  32 ++++++++-
+ test/analyze.test.ts                | 134 ++++++++++++++++++++++++++++++++++++
+ 6 files changed, 193 insertions(+), 7 deletions(-)
+ M changes/tool-result-images/tasks.md
+ M docs/known-debt.md
+ M extensions/index.ts
+ M scripts/lint-claims.ts
+ M src/analyze.ts
+ M test/analyze.test.ts
+?? changes/tool-result-images/reviews/adversarial-task-5.md
+?? src/vision.ts
+?? test/vision.test.ts

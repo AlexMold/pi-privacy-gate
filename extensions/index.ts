@@ -11,7 +11,8 @@ import { PiiDetector } from "../src/detector.ts";
 import { PrivacyGate } from "../src/gate.ts";
 import { put } from "../src/store.ts";
 import { handleToolResult, withFailClosed, type ToolResultDeps } from "../src/toolResult.ts";
-import { analyzeWithheld } from "../src/analyze.ts";
+import { analyzeWithheld, buildAnalyzeMessage, type LocalCompleteFn, type ResolveImageSupportFn } from "../src/analyze.ts";
+import { imageNotice, supportsImages } from "../src/vision.ts";
 import { maskText } from "../src/viterbi.ts";
 import { loadConfig, saveConfig, isLocalModelValid, configFile, type PrivacyConfig } from "../src/config.ts";
 import { HttpScanner, CommandScanner, type SpanScanner } from "../src/scanners.ts";
@@ -149,6 +150,11 @@ export default function (pi: ExtensionAPI) {
         }
         await pi.setModel(virtual);
         ctx.ui.notify("pi-privacy: gate ON — continuing on your current model; private content goes local", "info");
+        // D-6: image warning right after the gate-ON notice; a config load failure → no image notice
+        let onCfg: PrivacyConfig | undefined;
+        try { onCfg = loadConfig(); } catch { onCfg = undefined; }
+        const onImage = imageNotice(onCfg, (p, m) => ctx.modelRegistry.find(p, m));
+        if (onImage) ctx.ui.notify(onImage.text, onImage.level);
       } else if (sub === "off") {
         if (!gateActive(ctx)) {
           const cur = ctx.model;
@@ -229,6 +235,9 @@ export default function (pi: ExtensionAPI) {
       if (!isLocalModelValid(cfg)) {
         ctx.ui.notify(`pi-privacy: ${configFile()} has no valid localModel — privacy_analyze is blocked (D-2)`, "warning");
       }
+      // D-6: image warning after the D-2 check, before the gate ON/OFF line
+      const statusImage = imageNotice(cfg, (p, m) => ctx.modelRegistry.find(p, m));
+      if (statusImage) ctx.ui.notify(statusImage.text, statusImage.level);
       ctx.ui.notify(`pi-privacy: gate ${gateActive(ctx) ? "ON" : "OFF"} in this session`, "info");
     },
   });
@@ -341,14 +350,18 @@ export default function (pi: ExtensionAPI) {
         };
       }
       const modelRef = config.localModel;
-      const complete = async (ref: { provider: string; model: string }, system: string, user: string): Promise<string> => {
+      const findLocalModel = async (ref: { provider: string; model: string }) => {
         let model = ctx.modelRegistry.find(ref.provider, ref.model);
         if (!model) {
           // stale catalog (e.g. models.json drift): refresh once, then retry
           try { await ctx.modelRegistry.refresh(); model = ctx.modelRegistry.find(ref.provider, ref.model); } catch { /* keep original error */ }
         }
+        return model;
+      };
+      const complete: LocalCompleteFn = async (ref, system, user, images) => {
+        const model = await findLocalModel(ref);
         if (!model) throw new Error(`local model ${ref.provider}/${ref.model} not found in the model registry`);
-        const resp = await ctx.modelRegistry.streamSimple(model, { systemPrompt: system, messages: [{ role: "user", content: user }] }).result();
+        const resp = await ctx.modelRegistry.streamSimple(model, { systemPrompt: system, messages: [{ role: "user", content: buildAnalyzeMessage(user, images) }] }).result();
         const content = resp.content;
         return typeof content === "string" ? content : content.filter((b) => b.type === "text").map((b) => b.text).join("\n");
       };
@@ -356,8 +369,14 @@ export default function (pi: ExtensionAPI) {
         const res = await detector.scan(text);
         return maskText(text, res.spans);
       };
+      // D-6: same lookup + one refresh; called by analyzeWithheld only for entries with images
+      const resolveImageSupport: ResolveImageSupportFn = async () => {
+        const model = await findLocalModel(modelRef);
+        if (!model) return "not_found";
+        return supportsImages(model) ? "yes" : "no";
+      };
       try {
-        const result = await analyzeWithheld(params.fileRef, params.question, complete, rescan, modelRef);
+        const result = await analyzeWithheld(params.fileRef, params.question, complete, rescan, modelRef, resolveImageSupport);
         return { content: [{ type: "text", text: result.content }], details: undefined, isError: result.isError };
       } catch (e) {
         // local model unavailable — fail-closed (D-2)

@@ -1,0 +1,52 @@
+gates@a61131f+worktree: node --test test/vision.test.ts; npm test; npm run lint:claims; grep -n/-c "imageNotice(" extensions/index.ts (no lint/typecheck/build scripts; no dependency-cruiser/ast-grep/knip config; risk: normal → no TDD, no StrykerJS). diff+new-files sha1 17054ef62a9f
+--- node --test test/vision.test.ts
+✔ D-6 supportsImages: input [text, image] → true (0.708209ms)
+✔ D-6 supportsImages: input [text] → false (0.040708ms)
+✔ D-6 supportsImages: missing model, missing input, non-array input → false (0.027375ms)
+✔ D-6 imageNotice scenario 'text-only local model': does-not-accept warning with <p>/<m> (0.280834ms)
+✔ D-6 imageNotice scenario 'model not in the registry': not-in-registry warning (0.041875ms)
+✔ D-6 imageNotice scenario 'no notice cases': image-capable model → nothing (0.028166ms)
+✔ D-6 imageNotice scenario 'no notice cases': cfg undefined (config failed to load) → nothing, no lookup (0.024292ms)
+✔ D-2 imageNotice scenario 'no notice cases': invalid localModel (empty provider) → nothing, no lookup (0.028334ms)
+✔ D-2 imageNotice scenario 'no notice cases': invalid localModel (empty model) → nothing, no lookup (0.02975ms)
+✔ D-2 imageNotice scenario 'no notice cases': invalid localModel (both empty) → nothing, no lookup (0.049334ms)
+✔ D-6 imageNotice: registry model with no input field → does-not-accept warning (D008 fail-closed) (0.033209ms)
+ℹ tests 11
+ℹ suites 0
+ℹ pass 11
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 88.170083
+exit: 0
+--- npm test
+ℹ tests 170
+ℹ suites 0
+ℹ pass 170
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5184.572209
+exit: 
+--- npm run lint:claims
+
+
+Claim Register has 19 claims: L-1, L-2, L-3, A-1, A-2, A-3, A-4, D-1, D-2, D-3, D-4, D-5, D-6, D-7, E-1, E-2, E-3, E-4, E-5
+claim lint: OK
+exit: 
+--- grep -n "imageNotice(" extensions/index.ts
+156:        const onImage = imageNotice(onCfg, (p, m) => ctx.modelRegistry.find(p, m));
+239:      const statusImage = imageNotice(cfg, (p, m) => ctx.modelRegistry.find(p, m));
+exit: 0
+--- grep -c "imageNotice(" extensions/index.ts
+2
+exit: 0
+--- correction (append-only): the two empty 'exit:' lines above are a zsh PIPESTATUS artifact; re-run at the same worktree, exit codes captured without a pipe
+npm test exit: 0
+ℹ tests 170
+ℹ pass 170
+ℹ fail 0
+npm run lint:claims exit: 0
+claim lint: OK
