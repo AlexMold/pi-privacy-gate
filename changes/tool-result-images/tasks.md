@@ -1,6 +1,7 @@
-# Tasks — tool-result-images (revision 5)
+# Tasks — tool-result-images (revision 12)
 
-Status: APPROVED 2026-12-09.
+Status: APPROVED 2026-12-09 (baseline revision 5); discovered tasks DT-1..DT-3 approved 2026-12-09 (D015-D024; D015 and D020 superseded).
+Build order: 1, 2, 3, 4 (code), DT-1, DT-2, (checkpoint after DT-1 and DT-2), DT-3, then task 4's fix checkbox closes with a security-auditor re-run, then the checkpoint after tasks 3-4 and DT tasks, then 5, 6, 7.
 Claim lint: `scripts/lint-claims.ts` reads a fixed `GATE_TEST_FILES` list and fails on a
 missing file, so each task that creates a gate test file adds it to that list in the same task.
 
@@ -20,19 +21,21 @@ Verify: `node --test test/store.test.ts && npm run lint:claims` · Depends: 1 ·
 - [x] `npm test` and `npm run lint:claims` green · human review before continuing (user ok 2026-12-09)
 
 ### 3. Extract the tool_result handler (no behaviour change) — risk: high, size: S
-- [ ] Move the hook body to `handleToolResult(event, deps)` in src/toolResult.ts (deps: `allowed: boolean`, `gate: PrivacyGate | null`, `notify`, `put`); the extension loads the config (`loadConfig`, independent of `initGate`) before it computes `allowed`; tests pin the current text-only outputs; add `toolResult.test.ts` to `GATE_TEST_FILES`
+- [x] Move the hook body to `handleToolResult(event, deps)` in src/toolResult.ts (deps: `allowed: boolean`, `gate: PrivacyGate | null`, `notify`, `put`); the extension loads the config (`loadConfig`, independent of `initGate`) before it computes `allowed`; tests pin the current text-only outputs; add `toolResult.test.ts` to `GATE_TEST_FILES`
+- [x] Fix T2 (cycle 1): code-reviewer T2-1 + test-engineer F1 (T2, T4) — no test fails when the hook's config pre-load (`ensureConfig()` before `allowed`) is removed; add cold-config hook tests (allowlisted session on first call; invalid config file does not throw)
 Acceptance: tests for withhold, redact, pass and detector_down assert the exact returned content and notice text of the pre-change code · `extensions/index.ts` `tool_result` handler only builds deps and calls `handleToolResult` · `npm run lint:claims` exits 0
 Verify: `node --test test/toolResult.test.ts && npm test && npm run lint:claims` · Depends: 1 · Files: src/toolResult.ts, extensions/index.ts, test/toolResult.test.ts, scripts/lint-claims.ts
 
-### 4. Image withhold in the handler (A-4) — risk: high, size: S
-- [ ] Image check after the allowlist, before the gate; placeholder and notice strings per the delta; store with images
+### 4. Image withhold in the handler (A-4) — risk: high, size: M
+- [x] Image check after the allowlist, before the gate; placeholder and notice strings per the delta; store with images (Phase 6: code-reviewer DEGRADE, test-engineer DEGRADE, web-performance-auditor PASS; security-auditor BLOCK S4/S6 is carried by the fix checkbox below per the approved build order; optional findings go to known-debt when the fix checkbox closes)
+- [ ] Fix S4, S6 (class: tool-supplied image fields): closes when DT-1 and DT-2 are [x] and a security-auditor re-run on task 4 returns PASS or DEGRADE (DT-1 and DT-2 depend on task 3 and on task 4's code checkbox, not on this fix checkbox)
 Acceptance: delta scenarios "image-only", "text with PII plus an image", "clean text plus an image", "two images" pass (single placeholder, image data absent, one `info` notice, scan fn called 0 times) · "detector absent or down" passes · "allowlisted" and "allowlisted while the detector is not installed" return `undefined`
 Verify: `node --test test/toolResult.test.ts` · Depends: 2, 3 · Files: src/toolResult.ts, src/gate.ts, test/toolResult.test.ts
 
 ### Checkpoint after tasks 3-4
-- [ ] `npm test` and `npm run lint:claims` green · text-only regression tests from task 3 unchanged · human review before continuing
+- [ ] Runs after DT-3 (folded into "Checkpoint after tasks 3-4 and DT-1..DT-3" below), because task 4 closes only with DT-1 and DT-2
 
-### 5. Image notice for the local model (D-6) — risk: normal, size: S
+### 5. Image notice for the local model (D-6) — risk: normal, size: M
 - [ ] `supportsImages(model)` and `imageNotice(cfg, find)` in src/vision.ts; wired into `/privacy on` (after the gate-ON notice, config loaded with failure → no notice) and `/privacy-status` (after the D-2 check); add `vision.test.ts` to `GATE_TEST_FILES`
 Acceptance: delta scenarios "text-only local model", "model not in the registry", "no notice cases" pass · `grep -c "imageNotice(" extensions/index.ts` = 2 (call sites only; the import line has no parenthesis) · `npm run lint:claims` exits 0
 Verify: `node --test test/vision.test.ts && npm run lint:claims; grep -n "imageNotice(" extensions/index.ts` · Depends: 1 · Files: src/vision.ts, extensions/index.ts, test/vision.test.ts, scripts/lint-claims.ts
@@ -43,9 +46,9 @@ Acceptance: scenarios "image-capable local model" and "mixed entry" pass (diffMa
 Verify: `node --test test/analyze.test.ts && npm test` · Depends: 2, 5 · Files: src/analyze.ts, extensions/index.ts, test/analyze.test.ts
 
 ### 7. README section "Images in tool results" — risk: normal, size: XS
-- [ ] Section states: images withheld unscanned, analysis needs a local model with image input, the warning text, `/privacy-allow` as the escape hatch, images in user messages not covered
-Acceptance: `grep -c "^## Images in tool results" README.md` = 1 · `grep -c "does not accept images — images in tool results stay withheld, but privacy_analyze cannot read them" README.md` ≥ 1
-Verify: `grep -n -A15 "^## Images in tool results" README.md` · Depends: 5 · Files: README.md
+- [ ] Section states: images withheld unscanned, analysis needs a local model with image input, the warning text, `/privacy-allow` as the escape hatch, images in user messages not covered, and (D-7, D025) that while the gate is active an unloadable privacy-router.json blocks every tool result
+Acceptance: `grep -c "^## Images in tool results" README.md` = 1 · `grep -c "does not accept images — images in tool results stay withheld, but privacy_analyze cannot read them" README.md` ≥ 1 · `grep -c "privacy-router.json.*blocks every tool result" README.md` ≥ 1
+Verify: `grep -n -A15 "^## Images in tool results" README.md` · Depends: 5, DT-3 · Files: README.md
 
 ### Checkpoint after tasks 5-7
 - [ ] `npm test` and `npm run lint:claims` green
@@ -60,7 +63,37 @@ Verify: `grep -n -A15 "^## Images in tool results" README.md` · Depends: 5 · F
 - test/vision.test.ts: `supportsImages` and `imageNotice` on fixtures: `input` `["text"]`, `["text","image"]`, find → undefined, cfg undefined, invalid localModel.
 - test/analyze.test.ts: task 6 RED reason: the completion receives no images, and a text-only model is still called for an image entry. Mixed-entry case asserts `[REDACTED_verbatim]`. `buildAnalyzeMessage` with images, with `[]` and with undefined (scenario "message with images").
 - Egress at unit level: the handler's returned content is what enters context; tests assert the image `data` string is absent from it. A real-session egress proof with an image is out of this change (proposal Notes).
+- Hook harness (exists since task 3): the `hook:` tests in test/toolResult.test.ts load `extensions/index.ts` with a fake `pi` and a temp `PI_PRIVACY_DIR`; DT-2 and DT-3 tests use it. Fault injection: (1) each hook call gets its own fake `ctx`, and the test chooses per call whether that call's `ui.notify` throws; with D024 that must NOT change the returned placeholder; (2) `withFailClosed` is called directly with a throwing `body` for the catch rows; on both the image path and the text withhold path the notice comes after `put`, so case (1) shows that a post-`put` notify failure does not escape (D024). Config failure: invalid JSON written to the temp `PI_PRIVACY_DIR` config. No other seam is added.
+- DT-1 RED reason: the placeholder contains the raw hostile `mimeType`. DT-2 RED reason: the hook throws (or returns undefined) on an invalid image block. DT-2 RED reason (D024): a throwing `ui.notify` after `put` escapes the hook. DT-1 RED reason also covers `image/4026318119008877` passing the old pattern. DT-3 RED reasons: invalid config returns `undefined` (text passes), and a text-path exception escapes the hook.
 - Pi command wiring (order and count of notices) is verified by the manual checkpoint run, recorded in a file; it is not unit-tested.
 
 ## Discovered Tasks
-(empty until execution finds work the change did not cover)
+
+### DT-1. Allowlist `<mimes>` in the image placeholder and notice — risk: high, size: S — APPROVED 2026-12-09 (D015, superseded by D019)
+Source: task 4 security-auditor F1 (S4, S6), `reviews/security-auditor-task-4.md`; spec-critic pass8 H-mime.
+Limit class: exact-match allowlist of 10 MIME values (D019); everything else is `unknown`; no residual tool text reaches the placeholder.
+- [x] Implement `<mimes>` per the delta notation (D019) (Phase 6: DEGRADE — code-reviewer DEGRADE, security-auditor DEGRADE, test-engineer DEGRADE, web-performance-auditor PASS; optionals in docs/known-debt.md)
+Acceptance: scenario "hostile mimeType" (4 cases) and "every allowlisted mimeType" (10 cases) pass · existing A-4 tests unchanged
+Verify: `node --test test/toolResult.test.ts` · Depends: 3, 4 (code checkbox) · Files: src/gate.ts, test/toolResult.test.ts
+
+### DT-2. Validation and the D016 catch for image results — risk: high, size: M — APPROVED 2026-12-09 (D016, D021)
+Source: task 4 security-auditor F2 (S6); code-reviewer F1 (C4); test-engineer T4-F2. Pi runner.js catch keeps the ORIGINAL content when the handler throws.
+Limit class: shape-only validation (D021): `data` non-empty string, `mimeType` string; base64 not decoded, bytes not checked.
+- [x] Validation before `put` in `handleToolResult` per the delta; guarded `ui.notify` / `console.error` everywhere after `put` (D024); `withFailClosed(content, body, notify)` in src/toolResult.ts with the D016 row (the D017 rows come in DT-3), used by the extension around its whole hook body (Phase 6: DEGRADE — security-auditor PASS, web-performance-auditor PASS, code-reviewer DEGRADE, test-engineer DEGRADE; optionals in docs/known-debt.md)
+Acceptance: scenario "invalid image block" (5 cases) passes through the hook harness with the store unchanged · scenarios "notify throws after the store" (2 cases) and "body throws (image)" pass · `grep -c "withFailClosed(" extensions/index.ts` = 1
+Verify: `node --test test/toolResult.test.ts` · Depends: 3, 4 (code checkbox) · Files: src/toolResult.ts, extensions/index.ts, test/toolResult.test.ts
+
+### Checkpoint after DT-1 and DT-2
+- [x] `npm test` and `npm run lint:claims` green · human review before continuing (user ok 2026-12-09)
+
+### DT-2b. Rollback of this call's own key — REMOVED 2026-12-09 (D024 supersedes D020: no rollback; nothing after `put` may throw)
+
+### DT-3. Text path and config failures fail closed (D-7) — risk: high, size: M — APPROVED 2026-12-09 (D017, D018, D022, D023)
+Limit class: content-element shape allowlist (D023): only text with a string `text` and image elements are valid; future Pi content types block until supported.
+Source: run 2 stop report ("outside this change"); user chose to include it here.
+- [ ] The two D017 rows: the hook catch returns the "gate failed" row when no element is an image; "content is not an array" and "config could not be loaded" per the evaluation order; add claim row D-7 to SPEC.md with the D025 text and cite it in the new tests
+Acceptance: scenarios "exception on the text path", "config cannot be loaded", "malformed element without an image" (3 cases, incl. `text:42`), "precedence of config failure over a malformed element" and "content is not an array", "null element with an unloadable config" pass (hook harness; "exception on the text path" through `withFailClosed` directly) · task 3 regression tests unchanged except the invalid-config cold test, which now expects the D017 block (spec basis: D017) · `npm run lint:claims` exits 0 and `grep -c "^| D-7 " SPEC.md` = 1
+Verify: `node --test test/toolResult.test.ts && npm test && npm run lint:claims` · Depends: DT-2 · Files: extensions/index.ts, src/toolResult.ts, test/toolResult.test.ts, SPEC.md
+
+### Checkpoint after tasks 3-4 and DT-1..DT-3
+- [ ] `npm test` and `npm run lint:claims` green · text-only regression tests from task 3 unchanged except the D017 cases · task 4 fix checkbox closed · human review before continuing (runs before task 5)

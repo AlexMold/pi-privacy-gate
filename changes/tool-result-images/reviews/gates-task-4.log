@@ -1,0 +1,110 @@
+red@3e6959e+worktree: node --test test/toolResult.test.ts (task 4 tests appended as part 3; src/toolResult.ts and src/gate.ts not yet changed for images; task 3 tests unchanged)
+red reason: image results reach the pre-A-4 text path - image-only → undefined (image passes to context); text+PII+image → text-only withhold placeholder; scan called. Allowlist tests pass already (guards).
+--- node --test test/toolResult.test.ts (RED)
+✔ hook: withhold returns the exact placeholder and info notice (A-1) (13.277083ms)
+✔ hook: redact returns masked text and the span-count notice (A-2) (1.61675ms)
+✔ hook: pass returns undefined and no notice (0.933166ms)
+✔ hook: detector_down withholds with a warning notice (D-1) (0.897083ms)
+✔ hook: text blocks are joined by \n before the decision (0.708375ms)
+✔ hook: allowlisted session or file returns undefined (A-3) (0.091917ms)
+✔ hook: gate not active returns undefined (0.039833ms)
+✔ hook: no text blocks returns undefined (0.036416ms)
+✔ hook, cold config: allowlisted session on the first tool result returns undefined (A-3) (1.703208ms)
+✔ hook, cold config: invalid privacy-router.json does not throw and matches no allowlist entry (1.984958ms)
+✔ handleToolResult: withhold (A-1) (0.145041ms)
+✔ handleToolResult: redact (A-2) (0.048708ms)
+✔ handleToolResult: pass (0.033834ms)
+✔ handleToolResult: detector_down is fail-closed (D-1) (0.088333ms)
+✔ handleToolResult: allowed returns undefined without a scan (A-3) (0.038375ms)
+✔ handleToolResult: gate null (detector not installed) returns undefined for text (0.029708ms)
+✔ handleToolResult: empty content returns undefined without a scan (0.032583ms)
+✔ handleToolResult: text blocks joined by \n (0.052792ms)
+✖ A-4 image-only result: single placeholder, data absent, one info notice, no scan (0.627833ms)
+✖ A-4 text with PII plus an image: image placeholder, scan not called, one notice (0.174792ms)
+✖ A-4 clean text plus an image: placeholder holds neither the text nor the image data (0.064583ms)
+✖ A-4 text blocks of an image result are joined by \n (<C> and stored content) (0.101417ms)
+✖ A-4 detector absent (gate null) or down (scan throws): withheld as image-only (D007) (0.091459ms)
+✖ A-4 two images: count and every mimeType in block order, duplicates kept (0.075417ms)
+✖ A-4 mixed mimeTypes keep block order (0.062625ms)
+✔ A-3 allowlisted image result returns undefined (handler) (0.029667ms)
+✔ A-3 hook: allowlisted file or session passes the image unchanged (0.053916ms)
+✖ A-4 hook: image withheld through the extension (http detector configured) (0.069167ms)
+✖ A-4/A-3 hook, managed detector not installed: allowlisted session passes, others are withheld (1.523375ms)
+ℹ tests 29
+ℹ suites 0
+ℹ pass 20
+ℹ fail 9
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 159.337791
+✖ failing tests:
+first failure detail:
+    actual: undefined,
+    expected: { content: [ [Object] ] },
+    actual: { content: [ [Object] ] },
+    expected: { content: [ [Object] ] },
+exit=1
+red detail (pasted):
+✖ A-4 image-only result: single placeholder, data absent, one info notice, no scan (0.627833ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+  + undefined
+  +       text: '[pi-privacy: tool result withheld — 21 chars, categories: account_number. Content stored locally with key ae620544436135da. Use the privacy_analyze tool to ask questions about it.]',
+  -       text: '[pi-privacy: tool result withheld — 1 image(s) (image/png), 21 text chars, reason: image. Content stored locally with key fe244e03af296c09. Use the privacy_analyze tool to ask questions about it.]',
+
+gates@3e6959e+worktree: node --test test/toolResult.test.ts; npm test; npm run lint:claims (no lint/typecheck/build scripts; no dependency-cruiser/ast-grep/knip config; StrykerJS not configured → mutation check notRun). test/toolResult.test.ts not edited since red@ (sha1 102a3fdb73bf)
+--- node --test test/toolResult.test.ts (GREEN)
+✔ hook: withhold returns the exact placeholder and info notice (A-1) (12.363084ms)
+✔ hook: redact returns masked text and the span-count notice (A-2) (1.662625ms)
+✔ hook: pass returns undefined and no notice (1.083125ms)
+✔ hook: detector_down withholds with a warning notice (D-1) (0.790875ms)
+✔ hook: text blocks are joined by \n before the decision (0.723166ms)
+✔ hook: allowlisted session or file returns undefined (A-3) (0.091292ms)
+✔ hook: gate not active returns undefined (0.038375ms)
+✔ hook: no text blocks returns undefined (0.034583ms)
+✔ hook, cold config: allowlisted session on the first tool result returns undefined (A-3) (1.714167ms)
+✔ hook, cold config: invalid privacy-router.json does not throw and matches no allowlist entry (2.016917ms)
+✔ handleToolResult: withhold (A-1) (0.168667ms)
+✔ handleToolResult: redact (A-2) (0.056917ms)
+✔ handleToolResult: pass (0.037416ms)
+✔ handleToolResult: detector_down is fail-closed (D-1) (0.095042ms)
+✔ handleToolResult: allowed returns undefined without a scan (A-3) (0.038791ms)
+✔ handleToolResult: gate null (detector not installed) returns undefined for text (0.035709ms)
+✔ handleToolResult: empty content returns undefined without a scan (0.034083ms)
+✔ handleToolResult: text blocks joined by \n (0.059959ms)
+✔ A-4 image-only result: single placeholder, data absent, one info notice, no scan (0.1365ms)
+✔ A-4 text with PII plus an image: image placeholder, scan not called, one notice (0.063625ms)
+✔ A-4 clean text plus an image: placeholder holds neither the text nor the image data (0.057583ms)
+✔ A-4 text blocks of an image result are joined by \n (<C> and stored content) (0.044625ms)
+✔ A-4 detector absent (gate null) or down (scan throws): withheld as image-only (D007) (0.063292ms)
+✔ A-4 two images: count and every mimeType in block order, duplicates kept (0.049625ms)
+✔ A-4 mixed mimeTypes keep block order (0.03475ms)
+✔ A-3 allowlisted image result returns undefined (handler) (0.029458ms)
+✔ A-3 hook: allowlisted file or session passes the image unchanged (0.056083ms)
+✔ A-4 hook: image withheld through the extension (http detector configured) (0.048ms)
+✔ A-4/A-3 hook, managed detector not installed: allowlisted session passes, others are withheld (1.466709ms)
+ℹ tests 29
+ℹ suites 0
+ℹ pass 29
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 160.123792
+exit=0
+--- npm test
+ℹ tests 110
+ℹ suites 0
+ℹ pass 110
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5139.310125
+exit=0
+--- npm run lint:claims
+Claim Register has 18 claims: L-1, L-2, L-3, A-1, A-2, A-3, A-4, D-1, D-2, D-3, D-4, D-5, D-6, E-1, E-2, E-3, E-4, E-5
+claim lint: OK
+exit=0

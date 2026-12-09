@@ -1,12 +1,14 @@
 # Withhold images in tool results (tool-result-images)
 
-Revision 5 (2026-12-08), after spec-critic pass4 (BLOCK). Revisions 2-4 followed pass1-pass3 and answers D006-D010.
-Status: APPROVED 2026-12-09 (user YES); decisions D011-D014 logged.
+Revision 12 (2026-12-09): revisions 6-12 add discovered tasks DT-1..DT-3 (D015-D017) after the task 4 security review; revision 5 was the approved baseline.
+Status: APPROVED 2026-12-09 (user YES, revision 5); discovered tasks and revisions 6-9 approved by the user 2026-12-09 (D015-D024).
 
 ## Goal
 When the gate is active, a tool result that carries an image never reaches the cloud
 provider: it is withheld to the local side-store with a placeholder and a notice, and
-`privacy_analyze` can answer over it with a local model that accepts images.
+`privacy_analyze` can answer over it with a local model that accepts images. The
+`tool_result` hook also fails closed: an exception or an unloadable config blocks the
+result instead of letting Pi pass the original (revision 6, D016-D017).
 
 ## Context
 - SPEC assurance card: "image content in tool results is not scanned in v1".
@@ -21,6 +23,9 @@ provider: it is withheld to the local side-store with a placeholder and a notice
   `ctx.modelRegistry.streamSimple`; `LocalCompleteFn` takes `userPrompt: string`.
 - pi-ai `Model.input: ("text" | "image")[]` states whether a model accepts images (D008).
 - No test drives the `tool_result` handler today; the logic lives inline in the extension.
+- Pi `runner.js` catches a throwing `tool_result` handler, emits an error and, with no other
+  modification, returns `undefined`: the ORIGINAL content goes on. Any throw in the hook is
+  fail-open (found by the task 4 security-auditor, verified in node_modules).
 - Must not break: text-only withhold / redact / pass / detector_down outputs (A-1, A-2, D-1),
   allowlist bypass (A-3), D-3 re-scan of analyze answers, injected-context exemption (D-4).
 - Capability `tool-result-gate` is new: `specs/` does not exist; legacy `SPEC.md` is the
@@ -45,6 +50,13 @@ provider: it is withheld to the local side-store with a placeholder and a notice
 - Analyze: `LocalCompleteFn` gains an optional `images` argument; the extension appends them
   as image blocks to the user message. Entries with images and a non-image model → explicit
   error, `complete` never called.
+- Fail-closed (D016-D017): one catch around the whole hook body in the extension; validation
+  of image blocks before `put` in `handleToolResult`; fixed strings with no tool text. This
+  changes pre-change text-only behaviour in four cases only, each now blocking instead of
+  passing: an unloadable config; an exception on the text path; a malformed content
+  element, including a text block whose `text` is not a string (D023); `event.content`
+  that is not an array. Decisions: D016-D018, D022-D024.
+- `<mimes>` allowlist (D019, supersedes D015): tool-controlled `mimeType` is shown only on exact match with 10 known image types, else `unknown`.
 - Rejected: Ollama `/api/show` probe (provider-specific, needs URL + parser, D008); OCR (no
   engine, no measurement, D001); scanning the text of image results for categories (delay
   and detector dependency for no change in the outcome); bypassing images through the gate
@@ -62,15 +74,19 @@ provider: it is withheld to the local side-store with a placeholder and a notice
   An evicted key behaves like an unknown key: analyze returns the existing
   "no withheld content with key" error. Text-only entries are never evicted.
 - API: `put` / `get` / `list` keep their signatures; new exports `setImageBound(chars)` and
-  `clearStore()` (test isolation; the store is one module-level `Map`).
+  `clearStore()` (test isolation; the store is one module-level `Map`). No `remove(key)`:
+  D024 drops the rollback (D020 superseded).
 - Age: "oldest" = first in Map insertion order (`ts` is not used: millisecond ties). A
   replace deletes and re-inserts, so a replaced entry is the newest.
 - Text view: `content` = text blocks joined by `\n`, as today.
 - No migration: the store does not persist.
 
 ## Decisions
-Logged already (user answers): D001-D009.
-Proposed in this revision, logged on approval:
+Logged already (user answers): D001-D010; spec approval D011-D014; discovered tasks D015-D023 (D015 superseded by D019).
+Proposed in revision 1-5 and logged at approval as D011-D014 (P-A..P-D below).
+Proposed in revision 8 and logged as D018 (user):
+- P-G claim row D-7 in SPEC.md, logged as D018, text superseded by D025: "while the gate is active, the tool_result hook fails closed: an exception or an unloadable privacy-router.json blocks the result with a fixed text; nothing in the hook may throw after the side-store write"
+Earlier proposals:
 - P-A image results are withheld without scanning their text; reason `image` (Approach)
 - P-B image bound 64 Mi base64 characters per session, oldest image entries evicted, oversized single entry kept (Data design)
 - P-C exact user-facing strings as written in the delta (notice, placeholder, warning, error)
@@ -171,4 +187,61 @@ pass4: 3 findings (3 required: F1-F3; 0 optional), requirements (F1, F2) → rep
 pass5: 2 findings (2 required: F1, F2; 0 optional), mechanical → report kept as reviews/spec-critic-spec-pass5.md; all pass4 findings closed
 - F1 → fixed: Testing Strategy says Map insertion order; lists the buildAnalyzeMessage cases
 - F2 → fixed: empty or undefined `images` → `userPrompt`; scenario covers both
+recheck: mechanical, no pass
+
+### revision 6 (discovered tasks, 2026-12-09)
+- DT-1 (D015), DT-2 (D016, widened to any image-path exception), DT-3 (D017, whole hook fail-closed) approved by the user; delta gains the "hostile mimeType" scenario and the requirement "Tool result handling fails closed"
+- spec-critic pass6 launched on revision 6 (requirements-class)
+- spec-critic pass6: 9 findings (7 required F1-F7, 2 optional F8-F9), requirements → reviews/spec-critic-spec-pass6.md
+### revision 7 response
+- F1 → fixed: the fail-closed requirement moved under ADDED
+- F2 → fixed: harness named (exists since task 3: `hook:` tests load extensions/index.ts with a fake pi; the critic's "tests do not load the extension" is wrong for those tests, right that tasks.md did not say so); RED reasons for DT-1..DT-3; catch location (extension) and validation location (handleToolResult) stated
+- F3 → fixed: "text-only result unchanged" names the D017 rows as the only exceptions
+- F4 → fixed: explicit validation rule with one scenario per boundary; malformed non-image elements → D017
+- F5 → fixed: "store nothing" narrowed to failures before `put`; scenario "notify throws after the store"; the guarded catch path also settles optional F8 (no separate fix)
+- F6 → fixed: Goal, Context, Approach, Decisions cover revision 6
+- F7 → fixed: known-debt row added for the managed-detector-not-installed text pass
+- F9 → DEGRADE row in docs/known-debt.md (the delta states only "inactive → undefined before config load, as today"; no scenario added)
+- spec-critic pass7: 7 findings (6 required F1-F5, F7; 1 optional F6), requirements → reviews/spec-critic-spec-pass7.md
+### revision 8 response
+- F1 → fixed: rollback of keys added during the failed call (`remove(key)`); the D016/D017 strings are then always true; D016 unchanged
+- F2 → fixed: one fault mechanism, the throwing fake `ctx.ui.notify` (notice comes after `put` on both paths); scenarios rewritten to it; no `put` seam
+- F3 → fixed: delta path removed from DT-1/DT-2 Files
+- F4 → fixed pending the user: claim D-7 proposed as P-G; DT-3 adds the SPEC row; README item and delta README sentence added
+- F5 → fixed: evaluation order (first match wins), non-array content scenario, precedence scenario, non-string `text` named as a text-only change
+- F7 → fixed: "Checkpoint after tasks 3-4 and DT-1..DT-3" after DT-3; the old 3-4 checkpoint points to it
+- F6 → DEGRADE row in docs/known-debt.md (the header line was refreshed as part of this revision)
+- spec-critic pass8: 12 findings (10 required: A1, A2 ×2, A3, A5, A7, H-rollback ×2, H-mime, H-annot; 2 optional), requirements → reviews/spec-critic-spec-pass8.md
+### revision 9 response
+- A1 → fixed: DT-2 split into DT-2 (validation + D016 catch) and DT-2b (rollback); DT-2, DT-2b, DT-3, task 5 sized M by file count
+- A2 cycle → fixed: DT-1 and DT-2 depend on task 3; task 4's fix checkbox closes after DT-1, DT-2 and a security re-run; build order stated in tasks.md
+- A2 DT-2 acceptance → fixed: "content is not an array" moved to DT-3
+- A3 → fixed: third README grep for the D-7 sentence
+- A5 → fixed: D018 logged (user); status lines record the revision 6-9 approval
+- A7 → fixed: limit classes named on DT-1 (D019), DT-2 (D021), DT-2b (D020), all user-confirmed
+- H-rollback → fixed: own key only, pre-existing keys kept, eviction not restored (D020); scenarios for concurrency and a pre-existing key
+- H-mime → fixed: exact allowlist (D019, supersedes D015); hostile and allowlist scenarios
+- H-annot → this line
+- H-unbounded, H-stale → one DEGRADE row in docs/known-debt.md
+- spec-critic pass9: 10 findings (10 required F1-F10; 0 optional), requirements (F3, F4, F7, F8) → reviews/spec-critic-spec-pass9.md
+### revision 10 response
+- F1 → DT-1, DT-2 depend on 3 and task 4's code checkbox · F2 → task 7 depends on DT-3 · F5 → Approach cites D019, P-G marked logged · F6 → DT-3 Files gains src/toolResult.ts · F9 → `remove(key)` in Data design · F10 → checkpoint after DT-1 and DT-2 (mechanical)
+- F3 → scenario rewritten with real interleaving (B awaits a deferred scan while A completes)
+- F4 → strings speak about this call (D022, user); "stored" defined
+- F7 → shape allowlist named as limit class on DT-3 (D023, user)
+- F8 → null-safe image test required; scenario "null element with an unloadable config"
+- spec-critic pass10: 5 findings (3 required F1-F3, 2 optional F4-F5), requirements (F1, F3); F2 mechanical → reviews/spec-critic-spec-pass10.md
+### revision 11 response
+- F1 → per-call fake ctx; each call's notify throws or succeeds by test choice
+- F3 → put wrapper: `list()` key set then synchronous `put`, owned by extensions/index.ts; no new store API
+- F2 → Approach lists the four text-only changes and cites D016-D023 (mechanical)
+- F4, F5 → DEGRADE rows in docs/known-debt.md
+pass11: 4 findings (3 required F1-F3, 1 optional F4), requirements (F1) → reviews/spec-critic-spec-pass11.md
+### revision 12 response
+- F1 → rollback removed (D024, user; supersedes D020): nothing after `put` may throw; `withFailClosed` pure wrapper; DT-2b removed; scenarios rewritten
+- F2 → task 4 size M · F3 → this pass11 line · F4 → headers refreshed (revision 12, D015-D024)
+pass12: 4 findings (2 required F1-F2, 2 optional F3-F4), mechanical by the critic's own recommendation → reviews/spec-critic-spec-pass12.md
+- F1 → D025 supersedes D018 (D-7 text without rollback); P-G line and tasks.md fault text updated
+- F2 → `[{type:"text", text:42}]` added to the scenario and DT-3 acceptance
+- F3, F4 → DEGRADE rows in docs/known-debt.md
 recheck: mechanical, no pass

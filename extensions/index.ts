@@ -8,8 +8,9 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 import { setup, ensureRunning, stopServer, loadState, isHealthy, detectorPort } from "../src/server.ts";
 import { PiiDetector } from "../src/detector.ts";
-import { PrivacyGate, placeholderText } from "../src/gate.ts";
+import { PrivacyGate } from "../src/gate.ts";
 import { put } from "../src/store.ts";
+import { handleToolResult, withFailClosed, type ToolResultDeps } from "../src/toolResult.ts";
 import { analyzeWithheld } from "../src/analyze.ts";
 import { maskText } from "../src/viterbi.ts";
 import { loadConfig, saveConfig, isLocalModelValid, configFile, type PrivacyConfig } from "../src/config.ts";
@@ -25,33 +26,43 @@ let secretScanner: SecretRuleScanner | null = null;
 /** per-session: physical model in use right before /privacy on — route fallback and /privacy off target */
 const preOnModels = new Map<string, { provider: string; id: string }>();
 
+/** Load privacy-router.json once, independent of the detector state; throws on an invalid file. */
+function ensureConfig(): PrivacyConfig {
+  if (!config) config = loadConfig();
+  return config;
+}
+
+/** initGate runs inside the tool_result hook: its stderr report must never throw (D024). */
+function logSafely(build: () => string): void {
+  try { console.error(build()); } catch { /* D024: swallowed on purpose */ }
+}
+
 function initGate(): PrivacyGate | null {
   const state = loadState();
-  if (!config) {
-    try {
-      config = loadConfig();
-    } catch (e) {
-      console.error(`pi-privacy: ${(e as Error).message}`);
-      return null;
-    }
+  let cfg: PrivacyConfig;
+  try {
+    cfg = ensureConfig();
+  } catch (e) {
+    logSafely(() => `pi-privacy: ${(e as Error).message}`);
+    return null;
   }
-  const mode = config.detector.mode;
+  const mode = cfg.detector.mode;
   if (mode === "managed" && !state) return null; // not installed yet
   if (!gate) {
     try {
-      detector = buildScanner(config, state);
-      secretScanner = createSecretRuleScanner(config.secretRules);
+      detector = buildScanner(cfg, state);
+      secretScanner = createSecretRuleScanner(cfg.secretRules);
       gate = new PrivacyGate((text) => scanWithSecretRules(text), {
-        withholdCategories: config.withholdCategories,
-        redactCategories: config.redactCategories,
-        spanConfidenceThreshold: config.spanConfidenceThreshold,
-        retryTimeoutSec: config.retryTimeoutSec,
+        withholdCategories: cfg.withholdCategories,
+        redactCategories: cfg.redactCategories,
+        spanConfidenceThreshold: cfg.spanConfidenceThreshold,
+        retryTimeoutSec: cfg.retryTimeoutSec,
         // loyal mode: rule-origin secrets redact in place (A-2), never withhold (A-1);
         // ML-detected secrets keep the configured withhold behavior
-        ...(config.secretRules === "loyal" ? { redactOnlyLabels: new Set(["secret"]) } : {}),
+        ...(cfg.secretRules === "loyal" ? { redactOnlyLabels: new Set(["secret"]) } : {}),
       });
     } catch (e) {
-      console.error(`pi-privacy: gate unavailable: ${(e as Error).message}`);
+      logSafely(() => `pi-privacy: gate unavailable: ${(e as Error).message}`);
       return null;
     }
   }
@@ -267,38 +278,18 @@ export default function (pi: ExtensionAPI) {
   /** M2/M4: withhold or redact tool results before they enter context (SPEC A-1/A-2, D-1). */
   pi.on("tool_result", async (event, ctx) => {
     if (!gateActive(ctx)) return undefined;
-    const g = initGate();
-    if (!g) return undefined;
-    if (isAllowed(ctx, event.input)) return undefined;
-    const textBlocks = event.content.filter((b): b is { type: "text"; text: string } => b.type === "text");
-    if (textBlocks.length === 0) return undefined;
-    const full = textBlocks.map((b) => b.text).join("\n");
-
-    let decision;
-    try {
-      decision = await g.decide(full); // retries internally (D-1)
-    } catch (e) {
-      // detector down after retries: fail-closed — withhold instead of leaking
-      const key = put({ toolCallId: event.toolCallId, toolName: event.toolName, content: full, categories: ["detector_down"] });
-      ctx.ui.notify(`pi-privacy: detector unavailable (${(e as Error).message}) — tool result withheld (key ${key})`, "warning");
-      return { content: [{ type: "text", text: placeholderText(key, full.length, ["detector_down"]) }] };
-    }
-
-    if (decision.action === "pass") return undefined;
-
-    if (decision.action === "withhold") {
-      const key = put({
-        toolCallId: event.toolCallId,
-        toolName: event.toolName,
-        content: full,
-        categories: decision.categories,
+    const notify: ToolResultDeps["notify"] = (message, level) => ctx.ui.notify(message, level);
+    // D016: one catch around the whole body; Pi would keep the ORIGINAL content on a throw
+    return withFailClosed(event.content, async () => {
+      // config before the allowlist, independent of the detector; a load failure matches no entry
+      try { ensureConfig(); } catch { /* initGate reports the config error */ }
+      return handleToolResult(event, {
+        allowed: isAllowed(ctx, event.input),
+        gate: initGate(),
+        notify,
+        put,
       });
-      ctx.ui.notify(`pi-privacy: tool result withheld (${decision.categories.join(", ")})`, "info");
-      return { content: [{ type: "text", text: placeholderText(key, full.length, decision.categories) }] };
-    }
-
-    ctx.ui.notify(`pi-privacy: ${decision.spans.length} PII span(s) redacted`, "info");
-    return { content: [{ type: "text", text: decision.masked! }] };
+    }, notify);
   });
 
   /** M2/M4: redact PII spans in user messages before each provider request; block when detector is down (D-1). */

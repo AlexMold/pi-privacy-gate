@@ -94,6 +94,29 @@ export class PrivacyGate {
   }
 }
 
+/** D019: the only mimeType values shown to the cloud model and the user; exact match only. */
+const SHOWN_IMAGE_MIMES: ReadonlySet<string> = new Set([
+  "image/png", "image/jpeg", "image/gif", "image/webp", "image/svg+xml",
+  "image/bmp", "image/tiff", "image/avif", "image/heic", "image/heif",
+]);
+
+/**
+ * `<mimes>` of the A-4 placeholder and notice: one entry per image block in block order,
+ * duplicates kept, joined by ", ". A tool-controlled mimeType outside the D019 allowlist is
+ * shown as `unknown`; the raw value stays in the side-store only.
+ */
+export function imageMimesText(mimeTypes: readonly unknown[]): string {
+  return mimeTypes.map((m) => (typeof m === "string" && SHOWN_IMAGE_MIMES.has(m) ? m : "unknown")).join(", ");
+}
+
+/** A-4 placeholder for a tool result withheld because it holds images (exact text: D013, `<mimes>`: D019). */
+export function imagePlaceholderText(storeKey: string, mimeTypes: readonly unknown[], textChars: number): string {
+  return [
+    `[pi-privacy: tool result withheld — ${mimeTypes.length} image(s) (${imageMimesText(mimeTypes)}), ${textChars} text chars, reason: image.`,
+    ` Content stored locally with key ${storeKey}. Use the privacy_analyze tool to ask questions about it.]`,
+  ].join("");
+}
+
 export function placeholderText(storeKey: string, chars: number, categories: string[]): string {
   return [
     `[pi-privacy: tool result withheld — ${chars} chars, categories: ${categories.join(", ") || "unknown"}.`,

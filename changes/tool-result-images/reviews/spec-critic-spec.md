@@ -1,45 +1,62 @@
-The pass is done. I read the revision 5 artifacts, the pass4 report, the decision log and the current code (`src/store.ts`, `src/analyze.ts`, `extensions/index.ts`, and the pi-ai `UserMessage` type). The report follows.
+**reviewed:** HEAD~1..working tree @ 3e6959e (revision 12, pass12)
+**reviewedBy:** spec-critic (fresh context)
+**decisionLog:** D001-D014, D016-D019, D021-D024 (active; D015 and D020 are superseded)
+**recheckCondition:** F1 and F2 are fixed, with the recheck prompt naming only A5 and A3. A revision that only changes wording or counts earns no pass.
 
-**reviewed:** HEAD~1..worktree@1a8f678 (changes/tool-result-images/, revision 5, untracked) | **reviewedBy:** spec-critic (fresh context) | **decisionLog:** D001, D002, D003, D004, D005, D006, D007, D008, D009, D010 | **recheckCondition:** This is pass5. Pass4 F1, F2 and F3 are closed. The new findings F1 and F2 are mechanical-class. Fix them, then record `pass5: 2 findings, mechanical` and `recheck: mechanical, no pass` in `## Annotations`. Rule 2b(a) gives a mechanical revision no new critic pass. If the revision changes a requirement, run one pass limited to A3 and H2.
-
-| ID | subject | criterion | requirement | state | result |
+| ID | Subject | Criterion | Requirement | State | Result |
 |---|---|---|---|---|---|
-| A1 | tasks.md 1-7 | each task has a done state that you can check objectively | required | evaluated | PASS |
-| A2 | tasks.md order | no task uses the output of a later task | required | evaluated | PASS |
-| A3 | Testing Strategy vs tasks and scenarios | each required behaviour has a test or a verify step, and the Testing Strategy agrees with the delta | required | evaluated | FAIL (F1) |
-| A4 | exact strings (P-C) | the user-facing strings have one literal form | required | evaluated | PASS |
-| A5 | Approach vs D001-D010, ADR-0001, SPEC A-1..A-3, D-1..D-5 | no conflict with an active row or an ADR | required | evaluated | PASS |
-| A6 | task → delta trace, Files vs Context | every task traces to a requirement, and no task touches code outside Context | required | evaluated | PASS |
-| H1 | missing requirement | the delta covers every behaviour that the tasks change | required | evaluated | PASS |
-| H2 | ambiguous SHALL | each SHALL has one interpretation | required | evaluated | FAIL (F1, F2) |
-| H3 | untestable scenario | each THEN can be seen in a test or in the manual checkpoint | required | evaluated | PASS |
-| H4 | storage change → Data design | a store change has a Data design section | required | evaluated | PASS |
-| H5 | contract gap between tasks | each interface that one task gives to another is specified | required | evaluated | PASS |
-| T-shape | task titles | no title contains "and" | required | evaluated | PASS |
-| pass4-F1 | `buildAnalyzeMessage` + manual image-model step | the "yes" path is shown by a unit scenario and a manual step | required | evaluated | PASS |
-| pass4-F2 | "oldest" in the delta and Data design | eviction order has one meaning | required | evaluated | PASS |
-| pass4-F3 | `<C>` separator | the join literal is `\n` | required | evaluated | PASS |
-| A7 | refusal space | no task adds a parser, a normalizer or a shape heuristic | optional | notApplicable | — |
-| P-B | 64 Mi bound value | the user decides the bound | required | notApplicable | The Phase 4 approval gate decides the value. This is not a finding for this pass. |
+| A1 | tasks.md, all tasks | Each done-state is checkable | required | evaluated | PASS |
+| A2 | tasks.md build order and Depends | No task uses a later task's output | required | evaluated | PASS |
+| A3 | tasks vs Testing Strategy | Every task and every changed behaviour has a test plan | required | evaluated | FAIL (F2) |
+| A4 | delta scenarios and acceptance | Behaviour is stated, not "works well" | required | evaluated | PASS |
+| A5 | proposal, tasks and delta vs active decision-log rows | No contradiction with an `active` row | required | evaluated | FAIL (F1) |
+| A6 | tasks vs delta | Every task traces to a requirement | required | evaluated | PASS |
+| A7 | tasks that add validators or heuristics | Limit class is named, or a differential corpus exists | required | evaluated | PASS (DT-1 D019, DT-2 D021, DT-3 D023, `supportsImages` D008) |
+| H-missing-req | delta | No requirement is missing | required | evaluated | PASS (missing-config case is already a known-debt row) |
+| H-ambiguous-SHALL | delta | No ambiguous SHALL | required | evaluated | PASS |
+| H-untestable | delta scenarios | Every scenario is observable | required | evaluated | PASS |
+| H-data-design | proposal, `## Data design` | Present for a storage change | required | evaluated | PASS |
+| H-contract-gap | tasks vs delta contracts | `withFailClosed`, `handleToolResult`, `put` and the notify guards agree | required | evaluated | PASS |
+| 2b-count | `## Annotations` | One `pass<N>` line per pass | required | evaluated | PASS |
+| T-shape | task titles | No "and" in a title | optional | evaluated | DEGRADE (F4) |
+| Approval | status lines | Approval record covers the current revision | optional | evaluated | DEGRADE (F3) |
+| Plannotator | Phase 4 step 3 | Human annotation gate ran | not rated | notRun | No gate log for this pass. Not rated. |
 
-### Findings
+## Findings
 
-**F1 (A3/H2, required, mechanical). The Testing Strategy still holds revision 4 text.**
-- `tasks.md:58` says "eviction order by `ts`".
-- The delta (`spec.md:66-68`) and Data design (`proposal.md:66`) say "first in Map insertion order" and "`ts` … is not used for eviction".
-- The same line `tasks.md:58` then says "Eviction order is Map insertion order". So one paragraph states two rules.
-- Failure: the implementer writes a store test that orders by `ts`. That test passes or fails according to timing, and it contradicts the delta.
-- `tasks.md:61` lists the analyze tests but does not list the "message with images" scenario for `buildAnalyzeMessage`. Task 6 acceptance names that scenario, but the Testing Strategy does not.
-- Fix: In `tasks.md:58`, replace "eviction order by `ts`" with "eviction order by Map insertion order".
-- Fix: In `tasks.md:61`, add "`buildAnalyzeMessage` with images, and with no images (scenario 'message with images')".
+**F1 — A5, required, FAIL. Active row D018 contradicts D024 and the delta.**
+- D018 is `active`. It says "the entry this call stored is removed (D020)".
+- D020 is superseded by D024, which drops all rollback.
+- The delta now says "No rollback (D024)".
+- `proposal.md:88` (P-G) still says "entries added during the failed call are removed from the side-store".
+- `tasks.md:66` still says the fault test "drives the post-`put` exception and the rollback".
+- DT-3 must add claim row D-7 to SPEC.md. Two active sources give two different texts for it.
+- The implementer cannot know which text is the truth.
+- Fix: the user adds a new row that supersedes D018, with the D-7 text without rollback.
+- Then remove "rollback" from P-G and from `tasks.md:66`.
 
-**F2 (H2, required, mechanical). The delta does not say what an empty image list means for `buildAnalyzeMessage`.**
-- `spec.md:91-93` says the function returns blocks "when images are given" and returns `userPrompt` "otherwise".
-- The scenario at `spec.md:111` says "with no images it returns `"Q"`".
-- The function can get `images = []`. That list is "given", but it holds no images. One reading returns `[{type:"text", text:"Q"}]`. The other reading returns `"Q"`.
-- `WithheldEntry.images?` is optional. A store that writes `images: []` for text-only entries then changes the message type for text-only analyze. That breaks "text-only entries … keep their current output".
-- Fix: State "`images` undefined or empty → `userPrompt`". Add `buildAnalyzeMessage("Q", [])` → `"Q"` to the scenario.
+**F2 — A3, required, FAIL. D023 has no scenario for a text block whose `text` is not a string.**
+- The delta names this case as a new text-only behaviour change.
+- It is now a malformed element and blocks the result.
+- The scenario "malformed element without an image" covers only `[null]` and `[{type:"audio"}]`.
+- The DT-3 acceptance list has no such case.
+- DT-3 RED reasons do not name this case either.
+- A test can pass with an implementation that still skips this element silently.
+- Fix: add `[{type:"text", text:42}]` to the scenario and to the DT-3 acceptance.
 
-### Verdict: BLOCK
+**F3 — Approval, optional, DEGRADE. The approval record is unclear for revisions 10-12.**
+- The `proposal.md` status line says the user approved "revisions 6-9".
+- Revisions 10-12 change requirements. Examples: `withFailClosed`, no rollback, null-safe test.
+- D022-D024 record user decisions.
+- No line records approval of the full revision 12 text.
 
-Two required checks failed: A3 and H2. Both findings are mechanical-class wording fixes, so they get no new critic pass (rule 2b(a)). All three pass4 findings are closed. This pass has no optional findings, so `docs/known-debt.md` gets no new rows. I did not edit any files.
+**F4 — T-shape, optional, DEGRADE. Three titles contain "and".**
+- Titles: DT-1 "…placeholder and notice", DT-2 "Validation and the D016 catch", DT-3 "Text path and config failures".
+- The skill rule says to split these tasks.
+- DT-2 holds two jobs: block validation and the catch wrapper with guarded notifies.
+
+## Verdict: BLOCK
+
+Two required checks failed: A5 (F1) and A3 (F2). F3 and F4 are optional. They go to `docs/known-debt.md` as one row each on DEGRADE.
+
+Recommendation: the user supersedes D018 first. Then run `/fix` for F1 and F2 and recheck A5 and A3 only. The fixes are wording and one scenario, so a full new pass is not needed.

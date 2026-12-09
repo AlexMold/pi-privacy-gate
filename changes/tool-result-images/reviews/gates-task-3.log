@@ -1,0 +1,138 @@
+red@3e6959e+worktree: node --test test/toolResult.test.ts (tests written first; src/toolResult.ts absent; extensions/index.ts unchanged)
+red reason: part 1 (extension hook, regression witness against the pre-change code) passes 8/8; part 2 (handleToolResult) fails 8/8 with ERR_MODULE_NOT_FOUND src/toolResult.ts = the missing extraction. Task 3 is a no-behaviour-change extraction, so the missing module is the missing behaviour.
+--- node --test test/toolResult.test.ts (RED)
+✔ hook: withhold returns the exact placeholder and info notice (A-1) (12.518417ms)
+✔ hook: redact returns masked text and the span-count notice (A-2) (1.689208ms)
+✔ hook: pass returns undefined and no notice (0.982042ms)
+✔ hook: detector_down withholds with a warning notice (D-1) (1.005875ms)
+✔ hook: text blocks are joined by \n before the decision (0.931292ms)
+✔ hook: allowlisted session or file returns undefined (A-3) (0.111083ms)
+✔ hook: gate not active returns undefined (0.041666ms)
+✔ hook: no text blocks returns undefined (0.036042ms)
+✖ handleToolResult: withhold (A-1) (0.260375ms)
+✖ handleToolResult: redact (A-2) (0.127333ms)
+✖ handleToolResult: pass (0.080083ms)
+✖ handleToolResult: detector_down is fail-closed (D-1) (0.082084ms)
+✖ handleToolResult: allowed returns undefined without a scan (A-3) (0.069042ms)
+✖ handleToolResult: gate null (detector not installed) returns undefined for text (0.069ms)
+✖ handleToolResult: empty content returns undefined without a scan (0.065917ms)
+✖ handleToolResult: text blocks joined by \n (0.05925ms)
+ℹ tests 16
+ℹ suites 0
+ℹ pass 8
+ℹ fail 8
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 163.691417
+  Error [ERR_MODULE_NOT_FOUND]: Cannot find module '/Users/agribcov/workplace/pi-privacy-router/src/toolResult.ts' imported from /Users/agribcov/workplace/pi-privacy-router/test/toolResult.test.ts
+exit=1
+
+gates@3e6959e+worktree: node --test test/toolResult.test.ts; npm test; npm run lint:claims (no lint/typecheck/build scripts in package.json; no dependency-cruiser/ast-grep/knip config; StrykerJS not configured → mutation check notRun)
+--- node --test test/toolResult.test.ts (GREEN, tests unchanged since red@)
+✔ hook: withhold returns the exact placeholder and info notice (A-1) (12.71475ms)
+✔ hook: redact returns masked text and the span-count notice (A-2) (1.726792ms)
+✔ hook: pass returns undefined and no notice (0.853917ms)
+✔ hook: detector_down withholds with a warning notice (D-1) (0.812708ms)
+✔ hook: text blocks are joined by \n before the decision (1.022208ms)
+✔ hook: allowlisted session or file returns undefined (A-3) (0.128625ms)
+✔ hook: gate not active returns undefined (0.050209ms)
+✔ hook: no text blocks returns undefined (0.038709ms)
+✔ handleToolResult: withhold (A-1) (0.201083ms)
+✔ handleToolResult: redact (A-2) (0.063166ms)
+✔ handleToolResult: pass (0.038667ms)
+✔ handleToolResult: detector_down is fail-closed (D-1) (0.08725ms)
+✔ handleToolResult: allowed returns undefined without a scan (A-3) (0.041208ms)
+✔ handleToolResult: gate null (detector not installed) returns undefined for text (0.028416ms)
+✔ handleToolResult: empty content returns undefined without a scan (0.023167ms)
+✔ handleToolResult: text blocks joined by \n (0.049334ms)
+ℹ tests 16
+ℹ suites 0
+ℹ pass 16
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 202.534708
+exit=0
+--- npm test
+ℹ tests 97
+ℹ suites 0
+ℹ pass 97
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5149.240333
+exit=0
+--- npm run lint:claims
+
+> pi-privacy-gate@0.3.0 lint:claims
+> node scripts/lint-claims.ts
+
+Claim Register has 18 claims: L-1, L-2, L-3, A-1, A-2, A-3, A-4, D-1, D-2, D-3, D-4, D-5, D-6, E-1, E-2, E-3, E-4, E-5
+claim lint: OK
+exit=0
+
+=== Fix T2 (cycle 1): cold-config hook tests added to test/toolResult.test.ts (part 1b)
+red@3e6959e+worktree (mutation a): extensions/index.ts with the hook line `try { ensureConfig(); } catch {...}` removed; restored after the run
+ℹ fail 1
+✖ failing tests:
+✖ hook, cold config: allowlisted session on the first tool result returns undefined (A-3) (3.19025ms)
+ℹ pass 17
+ℹ tests 18
+exit=1
+red@3e6959e+worktree (mutation b): the same line replaced by a bare `ensureConfig();` (no catch); restored after the run
+1
+ℹ fail 1
+✖ failing tests:
+✖ hook, cold config: invalid privacy-router.json does not throw and matches no allowlist entry (2.73175ms)
+ℹ pass 17
+ℹ tests 18
+exit=1
+restored: identical
+red reasons: (a) + actual - expected  (b) Error: privacy-router.json is not valid JSON: Expected property name or '}' in JSON at position 2 (line 1 column 3)
+
+gates@3e6959e+worktree (after Fix T2 cycle 1): node --test test/toolResult.test.ts; npm test; npm run lint:claims
+--- node --test test/toolResult.test.ts
+✔ hook: withhold returns the exact placeholder and info notice (A-1) (11.527ms)
+✔ hook: redact returns masked text and the span-count notice (A-2) (1.645708ms)
+✔ hook: pass returns undefined and no notice (1.012042ms)
+✔ hook: detector_down withholds with a warning notice (D-1) (0.849833ms)
+✔ hook: text blocks are joined by \n before the decision (0.876792ms)
+✔ hook: allowlisted session or file returns undefined (A-3) (0.112958ms)
+✔ hook: gate not active returns undefined (0.044667ms)
+✔ hook: no text blocks returns undefined (0.035167ms)
+✔ hook, cold config: allowlisted session on the first tool result returns undefined (A-3) (1.907291ms)
+✔ hook, cold config: invalid privacy-router.json does not throw and matches no allowlist entry (2.023709ms)
+✔ handleToolResult: withhold (A-1) (0.169667ms)
+✔ handleToolResult: redact (A-2) (0.05575ms)
+✔ handleToolResult: pass (0.044708ms)
+✔ handleToolResult: detector_down is fail-closed (D-1) (0.093833ms)
+✔ handleToolResult: allowed returns undefined without a scan (A-3) (0.042209ms)
+✔ handleToolResult: gate null (detector not installed) returns undefined for text (0.029583ms)
+✔ handleToolResult: empty content returns undefined without a scan (0.027666ms)
+✔ handleToolResult: text blocks joined by \n (0.048334ms)
+ℹ tests 18
+ℹ suites 0
+ℹ pass 18
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 154.446708
+exit=0
+--- npm test
+ℹ tests 99
+ℹ suites 0
+ℹ pass 99
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5165.151083
+exit=0
+--- npm run lint:claims
+Claim Register has 18 claims: L-1, L-2, L-3, A-1, A-2, A-3, A-4, D-1, D-2, D-3, D-4, D-5, D-6, E-1, E-2, E-3, E-4, E-5
+claim lint: OK
+exit=0
