@@ -21,11 +21,13 @@ these IDs; a test that checks a norm without citing its ID fails the M6 lint.
 | A-1 | A | Withhold predicate: a tool result is withheld when it contains ≥1 span whose category ∈ `withholdCategories`. Full content goes to the local side-store; context receives a placeholder |
 | A-2 | A | Redact predicate: spans whose category ∈ `redactCategories` (and any span in withheld-then-allowed or residual content) are replaced with `[REDACTED_category]` |
 | A-3 | A | Allowlist predicate: content referenced by an entry in the allowlist (`/privacy-allow file|session`) bypasses A-1/A-2 |
+| A-4 | A | Image predicate: when the gate is active and A-3 does not match, a tool result with ≥1 `image` block is withheld whole (text and images to the side-store, one placeholder, one `info` notice), without scanning, whether or not the detector is installed or reachable |
 | D-1 | D | Fail-closed: when the detector or local model is unavailable for a sensitive request, the request MUST NOT be sent to a cloud provider. Retry `retryTimeout` (default 5s), then block with an explanatory error |
 | D-2 | D | When `privacy-router.json` has no valid `localModel`, all sensitive requests MUST be blocked with an instructive error |
-| D-3 | D | The answer of `privacy_analyze` MUST pass through the detector before entering conversation context (spans redacted per A-2), and numeric runs echoed verbatim from the withheld source MUST be masked by the layer-1 diff. Paraphrase/computed values absent from the source are out of scope (known limit) |
+| D-3 | D | The answer of `privacy_analyze` MUST pass through the detector before entering conversation context (spans redacted per A-2), and numeric runs echoed verbatim from the withheld source MUST be masked by the layer-1 diff. Paraphrase/computed values absent from the source are out of scope (known limit). Image limit: answers over image-only entries get no layer-1 diff (an image has no text source); only the detector re-scan applies |
 | D-4 | D | Injected sections (system prompt, memory, AGENTS.md, skills) are exempt from the gate. The gate scans user messages and tool results only |
 | D-5 | D | Gate mechanisms MUST NOT rely on prompt instructions ("do not send my data") — enforcement is outside the LLM |
+| D-6 | D | Image analysis needs a local model whose registry `input` contains `"image"`. With any other local model the image stays withheld, `/privacy on` and `/privacy-status` warn, and `privacy_analyze` returns an explicit error for image entries without calling the local model |
 | E-1 | E | Canary suite results: 4/4 synthetic files (bank CSV, ISP agreement, medical note, parking ticket) withheld on A-1 categories; benign corpus (4 files) — 0 withholds, 1 false-positive span (2026-10-26) |
 | E-2 | E | PII-TRACE (full 500-conversation release, 2653 gold spans): micro exact typed-span F1 72.7% (P 70.8 / R 74.7), untyped F1 80.8%. Per-label: account_number recall 98% (220/224) with 373 FP; secret recall 18.6% (39/210); other_pii recall 1.4% (3/211) |
 | E-3 | E | Dogfooding (2026-10-26, 3 scripted sessions with privacy/auto on google/gemini-3.7-flash): run 1 — withhold held, privacy_analyze failed on stale ollama catalog (fixed: refresh fallback); run 2 — found mask self-trigger recursion (fixed: SPEC A-2 format); run 3 — full E2E green, cloud saw only [REDACTED_*]. Journal: bench/dogfood-journal.md |
@@ -95,7 +97,8 @@ AssuranceResult:
     - other_pii recall 1.4% — the detector rarely emits this label
     - account_number: 373 FP on benchmark -> extra withholds (friction, safe direction)
     - injected context (memory/AGENTS.md/skills) is exempt by design (D-4)
-    - image content in tool results is not scanned in v1
+    - image content in tool results is withheld unscanned (A-4); answers over image-only
+      entries get no layer-1 diff (D-3)
     - Windows unsupported; detector-down user-message blocking relies on context
       replacement, not provider-level refusal
     - PII-TRACE is a controlled synthetic benchmark, not deployment-level evidence

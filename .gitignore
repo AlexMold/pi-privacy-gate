@@ -11,3 +11,6 @@ dist/
 # video build artifacts
 video/.hyperframes/
 video/node_modules/
+
+# plan-first: scratch reviewer output is ignored evidence
+changes/**/reviews/scratch*/

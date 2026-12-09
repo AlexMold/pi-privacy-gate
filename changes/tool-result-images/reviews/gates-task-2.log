@@ -1,0 +1,44 @@
+gates@1a8f678+worktree: npm test; npm run lint:claims; node --test test/store.test.ts npm run lint:claims (no lint/typecheck/build scripts in package.json; no dependency-cruiser/ast-grep/knip config)
+--- npm test
+✔ decodes B-I-E span from synthetic logits (0.784083ms)
+✔ decodes S span and strips whitespace (0.102458ms)
+✔ no spans on all-O path (0.069167ms)
+✔ maskText replaces spans with category tags (0.049167ms)
+ℹ tests 81
+ℹ suites 0
+ℹ pass 81
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5190.33975
+--- npm run lint:claims
+> node scripts/lint-claims.ts
+
+Claim Register has 18 claims: L-1, L-2, L-3, A-1, A-2, A-3, A-4, D-1, D-2, D-3, D-4, D-5, D-6, E-1, E-2, E-3, E-4, E-5
+claim lint: OK
+--- node --test test/store.test.ts
+✔ two image-only results get different keys and keep their own image (A-4) (0.140375ms)
+✔ same data with a different mimeType gives a different key (0.07725ms)
+✔ same result withheld twice: same key, counted once, newest (evicted last) (0.3145ms)
+✔ bound exceeded: oldest image-holding entry evicted, new entry retrievable (0.096625ms)
+✔ single entry larger than the bound: others evicted, it is kept, text-only kept (0.0735ms)
+✔ text-only entries are never evicted (0.044834ms)
+✔ clearStore empties the store (0.035583ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 83.556917
+exit=0
+--- npm run lint:claims
+
+> pi-privacy-gate@0.3.0 lint:claims
+> node scripts/lint-claims.ts
+
+Claim Register has 18 claims: L-1, L-2, L-3, A-1, A-2, A-3, A-4, D-1, D-2, D-3, D-4, D-5, D-6, E-1, E-2, E-3, E-4, E-5
+claim lint: OK
+exit=0

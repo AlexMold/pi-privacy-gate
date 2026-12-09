@@ -1,0 +1,25 @@
+gates@1a8f678+worktree: npm test; npm run lint:claims; grep -c "^| A-4 \|^| D-6 " SPEC.md grep -c "not scanned in v1" SPEC.md (no lint/typecheck/build scripts in package.json; no dependency-cruiser/ast-grep/knip config)
+--- npm test
+✔ decodes B-I-E span from synthetic logits (0.756416ms)
+✔ decodes S span and strips whitespace (0.097542ms)
+✔ no spans on all-O path (0.070458ms)
+✔ maskText replaces spans with category tags (0.047041ms)
+ℹ tests 73
+ℹ suites 0
+ℹ pass 73
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 11073.523708
+--- npm run lint:claims
+> node scripts/lint-claims.ts
+
+Claim Register has 18 claims: L-1, L-2, L-3, A-1, A-2, A-3, A-4, D-1, D-2, D-3, D-4, D-5, D-6, E-1, E-2, E-3, E-4, E-5
+claim lint: OK
+--- grep -c "^| A-4 \|^| D-6 " SPEC.md
+2
+exit=0
+--- grep -c "not scanned in v1" SPEC.md
+0
+exit=1
