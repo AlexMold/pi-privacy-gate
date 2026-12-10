@@ -73,3 +73,43 @@ test("clearStore empties the store", () => {
   clearStore();
   assert.equal(list().length, 0);
 });
+
+// D031: image-holding keys use a 0xFF domain byte and length-prefixed fields (A-4)
+test("boundary shift does not collide (D031, A-4)", () => {
+  const kA = put({ ...base, toolCallId: "A", content: "x", images: [img("AAA", "image/png")] });
+  const kB = put({ ...base, toolCallId: "B", content: "ximage/png", images: [img("AAA", "")] });
+  assert.notEqual(kA, kB);
+  assert.equal(get(kA)?.toolCallId, "A");
+  assert.equal(get(kA)?.content, "x");
+  assert.equal(get(kA)?.images?.[0].mimeType, "image/png");
+  assert.equal(get(kB)?.toolCallId, "B");
+});
+
+test("text-only entry never equals an image entry key (D031, A-4)", () => {
+  const kI = put({ ...base, toolCallId: "I", content: "x", images: [img("AAA", "image/png")] });
+  const kT = put({ toolCallId: "T", toolName: "read", content: "ximage/pngAAA", categories: ["secret"] });
+  assert.notEqual(kI, kT);
+  assert.equal(get(kI)?.toolCallId, "I");
+  assert.equal(get(kI)?.images?.[0].data, "AAA");
+  assert.equal(get(kT)?.toolCallId, "T");
+  assert.equal(get(kT)?.images, undefined);
+});
+
+test("image key = sha256(0xFF, then 8-byte BE UTF-8 length + bytes per field)[0:16] (D031, A-4)", () => {
+  const field = (s: string) => {
+    const b = Buffer.from(s, "utf8");
+    const len = Buffer.alloc(8);
+    len.writeBigUInt64BE(BigInt(b.length));
+    return Buffer.concat([len, b]);
+  };
+  const content = "é";
+  const images = [img("AAA", "image/png"), img("BB", "image/gif")];
+  const expected = createHash("sha256")
+    .update(Buffer.from([0xff]))
+    .update(Buffer.concat([content, ...images.flatMap((i) => [i.mimeType, i.data])].map(field)))
+    .digest("hex")
+    .slice(0, 16);
+  assert.equal(put({ ...base, content, images }), expected);
+  // images: [] is text-only: key stays sha256(content)
+  assert.equal(put({ ...base, content: "y", images: [] }), createHash("sha256").update("y").digest("hex").slice(0, 16));
+});

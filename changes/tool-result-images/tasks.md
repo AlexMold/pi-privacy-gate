@@ -117,12 +117,20 @@ RED reason: the gate-null text result returns `undefined` (text passes unscanned
 ### Checkpoint after DT-4 and DT-5
 - [x] `npm test` and `npm run lint:claims` green · human review before continuing (runs before task 5) (user ok 2026-12-09; S6-F2 unbounded text stays debt by user decision)
 
+### DT-6. Update the toolResult test key helper to D031 — risk: high (rides with Fix T4), size: XS — APPROVED 2026-12-10 (D032) (found 2026-12-09, build run 9)
+Source: Fix T4 gate run, `reviews/gates-task-fix-T4.log` (triage entry). With D031 in `src/store.ts`, `npm test` fails 24 tests, all in test/toolResult.test.ts.
+Cause: the helper `imgKey` (test/toolResult.test.ts:305-309) re-implements the pre-D031 image key; every image placeholder assertion pins that key.
+Conflict: Fix T4 acceptance says "every existing store and toolResult test passes unchanged", but D031 changes every image key by design. test/toolResult.test.ts is not in Fix T4's Files.
+- [x] Change only the `imgKey` helper to the D031 derivation (0xFF, then 8-byte BE length + UTF-8 bytes per field); no assertion changes (spec basis: D031, T5); Fix T4 acceptance reads "every existing store test, and every toolResult test with only `imgKey` changed, passes" (gates: reviews/gates-task-DT-6.log, 78/78 and 183/183; Phase 6 with Fix T4: DEGRADE — test-engineer DEGRADE T5 PASS, security-auditor DEGRADE; reviews/test-engineer-ship.md, reviews/security-auditor-ship.md)
+Acceptance: `git diff -- test/toolResult.test.ts` touches only the `imgKey` helper · `node --test test/toolResult.test.ts` green (probe: 78/78 with only the helper changed) · `npm test` green
+Verify: `node --test test/toolResult.test.ts && npm test` · Depends: Fix T4 (same Phase 6 run) · Files: test/toolResult.test.ts
+
 ## Ship remediation
 
 ### Fix T4 (cycle 1, class: store key) — risk: high, size: S — APPROVED 2026-12-09 (D031)
 Source: reviews/test-engineer-ship.md F1 (required); same mechanism as known-debt O3 (the closer deletes that row).
-- [ ] `keyOf` in `src/store.ts` per the delta (D031); text-only keys unchanged; tests for scenarios "boundary shift does not collide (D031)" and "text-only entry never equals an image entry key (D031)" in `test/store.test.ts`, citing claim A-4
-Acceptance: both scenarios pass; every existing store and toolResult test passes unchanged · `grep -c "spec-critic O3" docs/known-debt.md` = 0
+- [x] `keyOf` in `src/store.ts` per the delta (D031); text-only keys unchanged; tests for scenarios "boundary shift does not collide (D031)" and "text-only entry never equals an image entry key (D031)" in `test/store.test.ts`, citing claim A-4 (cycle 1/3 recheck: test-engineer DEGRADE — cycle-0 F1 closed, F2/F3 optional; security-auditor DEGRADE — S6-F1 optional; optionals in docs/known-debt.md; cycle-0 reports kept as reviews/*-ship-cycle0.md)
+Acceptance: both scenarios pass; every existing store test, and every toolResult test with only `imgKey` changed (D032), passes · `grep -c "spec-critic O3" docs/known-debt.md` = 0
 Verify: `node --test test/store.test.ts && npm test && npm run lint:claims` · Depends: 2 · Files: src/store.ts, test/store.test.ts, docs/known-debt.md
 RED reason: both entries get the same key and B overwrites A.
 Re-run after the fix: test-engineer and security-auditor (ship label) only.

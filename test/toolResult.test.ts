@@ -302,9 +302,16 @@ const DATA_B = "R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 const img = (data: string, mimeType = "image/png") => ({ type: "image" as const, data, mimeType });
 const imgPlaceholder = (n: number, mimes: string, chars: number, k: string) =>
   `[pi-privacy: tool result withheld — ${n} image(s) (${mimes}), ${chars} text chars, reason: image. Content stored locally with key ${k}. Use the privacy_analyze tool to ask questions about it.]`;
+// D031 image key: 0xFF, then 8-byte BE UTF-8 length + bytes per field (content, mimeType, data per image)
 const imgKey = (content: string, imgs: { mimeType: string; data: string }[]) => {
-  const h = createHash("sha256").update(content);
-  for (const i of imgs) h.update(i.mimeType).update(i.data);
+  const field = (s: string) => {
+    const b = Buffer.from(s, "utf8");
+    const len = Buffer.alloc(8);
+    len.writeBigUInt64BE(BigInt(b.length));
+    return Buffer.concat([len, b]);
+  };
+  const h = createHash("sha256").update(Buffer.from([0xff])).update(field(content));
+  for (const i of imgs) h.update(field(i.mimeType)).update(field(i.data));
   return h.digest("hex").slice(0, 16);
 };
 

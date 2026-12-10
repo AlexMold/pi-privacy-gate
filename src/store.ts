@@ -28,10 +28,22 @@ function imageChars(e: WithheldEntry): number {
   return e.images ? e.images.reduce((n, i) => n + i.data.length, 0) : 0;
 }
 
+/** 8-byte big-endian UTF-8 byte length, then the UTF-8 bytes (D031) */
+function lengthPrefixed(s: string): Buffer {
+  const bytes = Buffer.from(s, "utf8");
+  const len = Buffer.alloc(8);
+  len.writeBigUInt64BE(BigInt(bytes.length));
+  return Buffer.concat([len, bytes]);
+}
+
 function keyOf(entry: Pick<WithheldEntry, "content" | "images">): string {
-  const h = createHash("sha256").update(entry.content);
-  // text-only entries keep sha256(content): existing keys are unchanged
-  for (const img of entry.images ?? []) h.update(img.mimeType).update(img.data);
+  const images = entry.images ?? [];
+  // text-only entries (images undefined or []) keep sha256(content): existing keys are unchanged
+  if (images.length === 0) return createHash("sha256").update(entry.content).digest("hex").slice(0, 16);
+  // image-holding entries (D031): domain byte 0xFF (never in UTF-8, so never equal to a
+  // text-only key's input), then length-prefixed fields so no boundary shift collides
+  const h = createHash("sha256").update(Buffer.from([0xff])).update(lengthPrefixed(entry.content));
+  for (const img of images) h.update(lengthPrefixed(img.mimeType)).update(lengthPrefixed(img.data));
   return h.digest("hex").slice(0, 16);
 }
 

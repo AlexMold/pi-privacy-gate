@@ -1,0 +1,29 @@
+gates@345e3c4+worktree: node --test test/toolResult.test.ts; npm test; npm run lint:claims; grep -c "spec-critic O3" docs/known-debt.md; git diff --stat HEAD -- test/toolResult.test.ts; git diff -U0 -- test/toolResult.test.ts hunk headers (timeout: perl alarm 60; no lint/typecheck/build scripts in package.json → notRun; no dependency-cruiser/ast-grep/knip config; StrykerJS not configured → mutation notRun). worktree diff (src/store.ts test/store.test.ts test/toolResult.test.ts docs/known-debt.md) sha1 95b19e464f08. test/store.test.ts sha1 b07b180b7c6a (same as red@ → not edited since RED)
+--- node --test test/toolResult.test.ts
+ℹ tests 78
+ℹ pass 78
+ℹ fail 0
+exit: 0
+--- npm test
+ℹ tests 183
+ℹ pass 183
+ℹ fail 0
+exit: 0
+--- npm run lint:claims
+Claim Register has 19 claims: L-1, L-2, L-3, A-1, A-2, A-3, A-4, D-1, D-2, D-3, D-4, D-5, D-6, D-7, E-1, E-2, E-3, E-4, E-5
+claim lint: OK
+exit: 0
+--- node --test test/store.test.ts
+ℹ tests 11
+ℹ pass 11
+ℹ fail 0
+exit: 0
+--- grep -c "spec-critic O3" docs/known-debt.md
+0
+exit: 1
+--- git diff --stat HEAD -- test/toolResult.test.ts
+ test/toolResult.test.ts | 11 +++++++++--
+ 1 file changed, 9 insertions(+), 2 deletions(-)
+--- git diff -U0 -- test/toolResult.test.ts (hunk headers)
+@@ -304,0 +305 @@ const imgPlaceholder = (n: number, mimes: string, chars: number, k: string) =>
+@@ -306,2 +307,8 @@ const imgKey = (content: string, imgs: { mimeType: string; data: string }[]) =>

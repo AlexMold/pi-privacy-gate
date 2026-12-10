@@ -4,7 +4,6 @@
 |-------|------|---------|---------|
 | D002 scope | tool-result-images | Images in user messages (context hook) are not withheld | open |
 | spec-critic O1 | tool-result-images | Living spec tool-result-gate at archive would hold only image requirements; A-1..A-3 stay in legacy SPEC.md | DEGRADE |
-| spec-critic O3 (pass2 F8) | tool-result-images | Store key over text+mime+data has no separator or domain tag; an image entry can collide with a text-only entry whose content is the concatenation | DEGRADE |
 | spec-critic O4 (pass2 F9) | tool-result-images | An evicted key gets "no withheld content ... Ask the user for the correct key"; the user cannot supply an evicted key (not-found half is moot: r3 keeps the existing registry not-found error) | DEGRADE |
 | spec-critic O5 (pass3 F6) | tool-result-images | `/privacy-allow file:` matches only `input.path`; screenshot tools usually have no path, so only `session:<id>` (whole-session bypass) works; README/Notes call /privacy-allow the escape hatch without this limit | DEGRADE |
 | spec-critic O6 (pass3 F7) | tool-result-images | `imageNotice` uses `find` without a registry refresh, analyze refreshes once: /privacy-status can say "not in the model registry" while analyze then finds the model | DEGRADE |
@@ -38,7 +37,7 @@
 | T3 (DT-3 test-engineer F3) | tool-result-images | D017 "gate failed" via an exception is tested only through `withFailClosed` directly; no hook-level test makes a text-path dependency throw | DEGRADE |
 | T4-F1 (task 4 test-engineer) | tool-result-images | Image entries store `categories: ["image"]`; the delta does not require it and no test covers a consumer until task 6 | DEGRADE |
 | T4-F2 (task 4 test-engineer) | tool-result-images | No test makes `put` throw; since DT-2 `withFailClosed` returns the D016 block, but "stored nothing" may be false if `put` threw after `Map.set` (D024 named limit) | DEGRADE |
-| T4-F3 (task 4 test-engineer) | tool-result-images | Mutation check notRun on tasks 4, DT-1..DT-3: StrykerJS is not configured | DEGRADE |
+| T4-F3 (task 4 test-engineer) | tool-result-images | Mutation check notRun on tasks 4, DT-1..DT-3 and Fix T4 (`src/store.ts` `keyOf`; ship recheck test-engineer F3): StrykerJS is not configured | DEGRADE |
 | spec-critic pass13 F6 | tool-result-images | Annotations carry revision bookkeeping drift (status lines, launch-vs-count lines); refreshed per revision only | DEGRADE |
 | spec-critic pass13 F7 | tool-result-images | DT-5 "≥1 text block" does not say what happens when every text block is "" (key over "", `<C>` = 0) | DEGRADE |
 | context hook, null gate | tool-result-images | The `context` hook passes user messages unscanned when `initGate()` is null (`extensions/index.ts`, `if (!g) return undefined`); DT-5 closes this only for tool results; strains D-1 | open |
@@ -57,3 +56,5 @@
 | manual run 1 (D030) | tool-result-images | No real round trip of privacy_analyze over a withheld image with an image-capable local model; `buildAnalyzeMessage` shape is verified only against a fake `complete` | DEGRADE |
 | manual run 2 (D030) | tool-result-images | Notice/warning order in a live Pi session (`/privacy on`, `/privacy-status`, image tool result with a text-only model) not observed by a human | DEGRADE |
 | spec-critic pass15 F4 | tool-result-images | tasks.md task 6 and checkpoint 5-7 lines still say the box "stays open" until the manual run although D030 closed both | DEGRADE |
+| S6 (ship security-auditor S6-F1) | tool-result-images | `put` never evicts the entry it just stored: one image result larger than `DEFAULT_IMAGE_BOUND` (67,108,864 base64 chars) stays in memory in full (D012 bounds the total only); memory risk, not a privacy leak; a fix needs a spec amendment (per-entry cap or fixed block without store) | DEGRADE |
+| C9 (ship code-reviewer F3) | tool-result-images | D017 config, non-array and malformed-element blocks emit a UI notice but no stderr line; a headless run with ui.notify suppressed leaves no trace | DEGRADE |

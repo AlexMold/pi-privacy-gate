@@ -1,57 +1,38 @@
-Collision confirmed. Writing the report now.
+reviewed: `git diff 345e3c4 -- src/store.ts test/store.test.ts test/toolResult.test.ts docs/known-debt.md` @345e3c4+worktree (sha1 95b19e464f08) | reviewedBy: test-engineer (fresh context) | decisionLog: D001-D014, D016, D017, D019, D021-D032 (active) | recheckCondition: diff changed / gates re-run / spec amended
 
-```
-reviewed: 1a8f678..2caecf4 (whole change) | reviewedBy: test-engineer (fresh context) | decisionLog: D001-D014, D016-D019, D021-D030 (active; D015, D018, D020 superseded) | recheckCondition: diff changed / gates re-run / spec amended
-```
+Gate log: the last entry of `reviews/gates-ship.log` is `gates@345e3c4+worktree`. Its sha1 95b19e464f08 matches the diff that I computed. I did not re-run the suite and I did not run any probe.
 
-Gate log: `reviews/gates-ship.log` reads `gates@2caecf4`. HEAD is `2caecf4`, so the log is current and I did not re-run the suite. The log shows 180 pass, 0 fail, and `claim lint: OK`. I ran one probe script outside the suite, for the key collision (T4).
-
-| # | Subject | Criterion | Req | State | Result |
+| # | Subject | Criterion | Requirement | State | Result |
 |---|---|---|---|---|---|
-| T1 | `gates-ship.log` | green and `gates@2caecf4` matches HEAD | required | evaluated | PASS |
-| T2 | A-4 handler, store, vision, analyze, D-7 fail-closed | each new behavior has a test | required | evaluated | PASS with finding F2 |
-| T3 | assertions | check exact strings and store state from the delta, not internals | required | evaluated | PASS |
-| T4 | edge cases | empty, boundary and failure paths tested | required | evaluated | FAIL, finding F1 |
-| T5 | existing tests | none tweaked without a spec basis | required | evaluated | PASS |
-| T6 | fixtures | independent of order, network and clock | optional | evaluated | PASS |
-| T7 | load budget | no p95/p99 budget in the spec | optional | notApplicable | n/a |
-| T8 | red@commit on risk: high tasks | per-task logs `gates-task-*.log` carry the RED evidence | required if risk: high | evaluated | PASS |
-
-T5 basis: all new test files are additions. The `analyze.test.ts` and `store.test.ts` diffs add lines only. The task 3 text-null-gate test changed under D027.
-
-T6 basis: the tests use a loopback `127.0.0.1` HTTP server and a temp `PI_PRIVACY_DIR`, which the tests restore. Nothing depends on the clock.
-
-T8 basis: I did not re-open the per-task logs. I rely on the earlier per-task reviews.
+| T1 | `reviews/gates-ship.log`, `reviews/gates-task-DT-6.log` | green (183/183, `claim lint: OK`) and matches the diff | required | evaluated | PASS |
+| T2 | `keyOf`, `lengthPrefixed` in `src/store.ts` | each new branch has a test | required | evaluated | PASS |
+| T3 | 3 new tests in `test/store.test.ts` | assertions check the delta scenarios and the D031 formula | required | evaluated | PASS |
+| T4 | cycle-0 F1: boundary shift, text-only against image key, `images` undefined or `[]` | edge cases are tested | required | evaluated | PASS (F1 closed) |
+| T5 | `test/toolResult.test.ts` | only `imgKey` and its comment changed, basis D031/D032, no assertion changed | required | evaluated | PASS |
+| T6 | new tests | no dependency on order, network or clock | optional | evaluated | PASS |
+| T7 | load budget | the spec names no p95/p99 budget | optional | notApplicable | n/a |
+| T8 | Fix T4 and DT-6 (risk: high) | tests failed before the change for the correct reason, no later edit without basis | required | evaluated | PASS |
+| F2 (cycle 0, T2) | wiring in `extensions/index.ts` | automated test or manual run exists | optional | evaluated | DEGRADE (carried) |
+| F3 (cycle 0, T4) | mutation check on `src/store.ts` | mutation tool ran | optional | notRun | DEGRADE (carried) |
 
 ## Findings
 
-**F1 — T4, required, FAIL.** The store key has no field separators.
-- `keyOf` in `src/store.ts` hashes `content`, then each image's `mimeType` and `data`, with no delimiters.
-- Two different results can therefore produce the same key.
-- I confirmed this with a probe. Entry A has `content:"x"` and an image with mime `image/png` and data `AAA`. Entry B has `content:"ximage/png"` and an image with an empty `mimeType` and data `AAA`. Both returned the same key.
-- Entry B overwrote entry A. `get(key).toolCallId` returned `2`.
-- A tool controls both `mimeType` and `content`, because D021 allows an empty or arbitrary `mimeType` string.
-- A tool can overwrite an earlier withheld result.
-- `privacy_analyze` on the placeholder key for result A then reads the images and text of result B.
-- The spec scenarios "two image-only results" and "same data with a different mimeType" do not cover a boundary shift.
-- Fix: hash a length-prefixed or JSON encoding. Keep `sha256(content)` for text-only entries (the spec fixes that).
-- Add a boundary-shift test in `test/store.test.ts`.
-- The Data design key text needs an amendment, so this needs the user's word.
+**F2: optional, DEGRADE, carried from cycle 0.**
+- This remediation does not touch the `resolveImageSupport` wiring or the `imageNotice(` call sites.
+- The two manual runs stay `notRun` (D030).
+- `docs/known-debt.md` already has these rows. No new row is necessary.
 
-**F2 — T2, optional, DEGRADE.** Two pieces of extension wiring have no automated test.
-- First: the `resolveImageSupport` mapping, the one refresh, and the `buildAnalyzeMessage` call site in `extensions/index.ts`.
-- Second: the order and count of the `imageNotice(` notices.
-- The delta scenarios "real image-capable model" and "wiring order" are `notRun`. `reviews/manual-checkpoint.md` records both as `notRun`.
-- D030 (user) accepted this, and `docs/known-debt.md` carries the rows.
-- It stays optional because of D030. A real image round trip has never run.
+**F3: optional, DEGRADE, carried from cycle 0.**
+- StrykerJS is not configured, so the mutation check is `notRun` for `src/store.ts`.
+- The `T4-F3` row in `docs/known-debt.md` names only tasks 4 and DT-1..DT-3.
+- Add Fix T4 to that row.
 
-**F3 — T4, optional, DEGRADE.** Mutation testing is `notRun` because StrykerJS is not configured. This is already a known-debt row (T4-F3). Typecheck, lint and build are also `notRun`, because `package.json` has no scripts for them.
+## Evidence for the closed BLOCK
+- **RED:** the log shows 3 failures at `red@345e3c4+worktree`. Both scenario tests got the colliding key `07aea790a482ac41`. The formula test got a different key.
+- **Test file after RED:** `test/store.test.ts` still has sha1 `b07b180b7c6a`.
+- **DT-6 RED:** `npm test` showed 24 failures, all in `test/toolResult.test.ts`. The sample that I read is an image key mismatch.
+- **Independent oracle:** `imgKey` repeats the formula in `src/store.ts`. The formula test in `test/store.test.ts` pins the same formula from the delta, with non-ASCII `content` and two images. By reading, it catches a missing 0xFF byte, a character count instead of a byte count, and a changed field order.
 
 ## Verdict
 
-**BLOCK.** One required check, T4, has a failed finding (F1). F2 and F3 are DEGRADE and write known-debt rows.
-
-Recommended next steps:
-- Run `/fix` on F1 with one RED/GREEN pair.
-- Re-run only the test-engineer and security-auditor on the failing check IDs.
-- Consider a security-auditor pass on F1, because it lets a tool overwrite another stored result. I did not run it.
+**DEGRADE.** All required checks pass, and cycle-0 F1 is closed. Only the optional findings F2 and F3 remain. No further test-engineer pass is necessary unless the `recheckCondition` occurs.
