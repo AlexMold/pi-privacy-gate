@@ -1,0 +1,68 @@
+gates@82921ad98b3f3376b33ca67c661a7f6a37ab2cd6: ship full gate suite (Coordinator), honest EXIT codes (pipefail)
+--- npm test
+ℹ tests 206
+ℹ suites 0
+ℹ pass 197
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 9
+ℹ todo 0
+ℹ duration_ms 5172.363958
+EXIT=0
+--- npm run lint:claims
+Claim Register has 19 claims: L-1, L-2, L-3, A-1, A-2, A-3, A-4, D-1, D-2, D-3, D-4, D-5, D-6, D-7, E-1, E-2, E-3, E-4, E-5
+claim lint: OK
+EXIT=0
+--- anti-slop (scan)
+anti-slop: no Python/JS/TS changes in scope
+EXIT=0
+--- anti-slop --prove (baseline slop-before.json)
+| F5405eba7e8b6 | PERSISTS | same_id | js_console_log | src/server.ts | <module> |
+| F1025bf4bd83d | PERSISTS | same_id | js_console_log | src/server.ts | <module> |
+| F737b16c738ca | PERSISTS | same_id | js_console_log | src/server.ts | <module> |
+| F2c3d24a7241d | PERSISTS | same_id | js_console_log | src/server.ts | <module> |
+| F66b8fe211f16 | PERSISTS | same_id | js_console_log | src/server.ts | <module> |
+
+what the reasons mean:
+- measurement_changed: the configuration, the analyzed files or the environment changed
+- moved: the finding is still there, at another place
+- no_fix: no item became FIXED_CANDIDATE
+- same_id: the finding is still there
+- tests_changed: a test file changed: a person checks it
+
+tests: NOT_MEASURED
+
+- self_digest checks that the snapshot is intact, not who made it
+- a snapshot of another directory with the same file paths is compared as this project
+- tests are not run: behavior and final acceptance are decided outside the tool
+- a test file that changed is held for review; a weakened assertion is not judged
+- an item that persists is not compared by its measured values: a worse metric shows only in a new scan
+PROVE_EXIT=1
+
+gates@675130be7482d20804ff1b4a3c1390bf21d62cdf: ship fix cycle 1 (C15 F1 comment-only named limit), honest EXIT codes (pipefail)
+$ npm test
+✔ D-2 imageNotice scenario 'no notice cases': invalid localModel (empty model) → nothing, no lookup (0.036834ms)
+✔ D-2 imageNotice scenario 'no notice cases': invalid localModel (both empty) → nothing, no lookup (0.054584ms)
+✔ D-6 imageNotice: registry model with no input field → does-not-accept warning (D008 fail-closed) (0.037916ms)
+✔ decodes B-I-E span from synthetic logits (0.755333ms)
+✔ decodes S span and strips whitespace (0.096917ms)
+✔ no spans on all-O path (0.080667ms)
+✔ maskText replaces spans with category tags (0.047708ms)
+ℹ tests 206
+ℹ suites 0
+ℹ pass 197
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 9
+ℹ todo 0
+ℹ duration_ms 5158.446833
+EXIT=0
+
+$ npm run lint:claims
+
+> pi-privacy-gate@0.3.0 lint:claims
+> node scripts/lint-claims.ts
+
+Claim Register has 19 claims: L-1, L-2, L-3, A-1, A-2, A-3, A-4, D-1, D-2, D-3, D-4, D-5, D-6, D-7, E-1, E-2, E-3, E-4, E-5
+claim lint: OK
+EXIT=0
