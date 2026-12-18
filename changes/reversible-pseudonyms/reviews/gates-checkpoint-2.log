@@ -1,0 +1,85 @@
+# Gates — checkpoint 2 (tasks 3, 4, 5)
+
+red@97bf5db: node --test test/pseudonym.test.ts test/toolResult.test.ts (task 3 tests written first; extensions/index.ts registers no transformer; grep -c registerMarkdownTransformer extensions/index.ts = 0)
+red reason: 5/5 new transformer tests fail with "extension registers a markdown transformer" / "fresh module registers a markdown transformer" (actual: undefined) = the registered transformer is absent, so no restore occurs (R3.S1). The other 96 tests in the two files pass unchanged. test/toolResult.test.ts sha1 8a6ff7dcad1e
+--- node --test test/pseudonym.test.ts test/toolResult.test.ts (RED)
+✖ R3.S1 assistant answer restores a known token; stored/cloud text keeps it (A-2, D-5) (0.557458ms)
+✖ R3.S2 user and assistant-thinking markdown pass through unchanged (0.181542ms)
+✖ R3.S5 empty map after a fresh session_start leaves tokens literal (0.098208ms)
+✖ R3.S5 no session map at all (fresh module, no session_start) leaves tokens literal (1.516875ms)
+✖ R3.S6 resume repopulation: pre-epoch persisted token stays literal, new message restores (D038) (1.855333ms)
+ℹ tests 101
+ℹ pass 96
+ℹ fail 5
+representative failure (all five share it):
+  AssertionError [ERR_ASSERTION]: extension registers a markdown transformer
+      at TestContext.<anonymous> (test/toolResult.test.ts:932:10)
+    actual: undefined, expected: true
+EXIT=1
+--- grep -c registerMarkdownTransformer extensions/index.ts (RED)
+0
+EXIT=1
+gates@c703cee: node --test test/pseudonym.test.ts test/toolResult.test.ts; grep -n registerMarkdownTransformer extensions/index.ts; npm test; npm run lint:claims; ~/workplace/home/bin/anti-slop <repo> (task 3 Verify + full gate suite; tests unchanged since red@97bf5db, sha1 8a6ff7dcad1e; pseudonym.test.ts sha1 bdfe5e0a182d)
+--- node --test test/pseudonym.test.ts test/toolResult.test.ts (GREEN; new harness lines + summary, full output scratch-c2/green-t3-verify.txt)
+✔ R3.S1 assistant answer restores a known token; stored/cloud text keeps it (A-2, D-5) (0.566459ms)
+✔ R3.S2 user and assistant-thinking markdown pass through unchanged (0.111125ms)
+✔ R3.S5 empty map after a fresh session_start leaves tokens literal (0.058625ms)
+✔ R3.S5 no session map at all (fresh module, no session_start) leaves tokens literal (1.355375ms)
+✔ R3.S6 resume repopulation: pre-epoch persisted token stays literal, new message restores (D038) (0.686834ms)
+ℹ tests 101
+ℹ pass 101
+ℹ fail 0
+ℹ skipped 0
+EXIT=0
+--- grep -n "registerMarkdownTransformer" extensions/index.ts (acceptance: grep -c = 1; no message_end hook registered, asserted in R3.S1)
+350:  pi.registerMarkdownTransformer((markdown, context) => {
+EXIT=0
+--- npm test (full suite)
+ℹ tests 206
+ℹ pass 197
+ℹ fail 0
+ℹ skipped 9
+EXIT=0
+--- npm run lint:claims
+Claim Register has 19 claims: L-1, L-2, L-3, A-1, A-2, A-3, A-4, D-1, D-2, D-3, D-4, D-5, D-6, D-7, E-1, E-2, E-3, E-4, E-5
+claim lint: OK
+EXIT=0
+--- anti-slop (report-only)
+== anti-slop JS/TS: eslint-plugin-slop (recent-changes) ==
+EXIT=0
+
+gates@7b47496: grep -n "PERSON_1" README.md; npm test; npm run lint:claims; ~/workplace/home/bin/anti-slop <repo> (task 4 Verify + full gate suite; README section added, plus two one-line consistency fixes: Configure redact line and loyal-mode bullet now name the token format)
+--- grep -n "PERSON_1" README.md (acceptance: grep -c = 1 >= 1)
+43:Redacted spans reach the model as **stable pseudonym tokens** — `<PERSON_1>`, `<EMAIL_1>`,
+EXIT=0
+--- npm test (full suite)
+ℹ tests 206
+ℹ pass 197
+ℹ fail 0
+ℹ skipped 9
+EXIT=0
+--- npm run lint:claims
+claim lint: OK
+EXIT=0
+--- anti-slop (report-only)
+== anti-slop JS/TS: eslint-plugin-slop (recent-changes) ==
+EXIT=0
+
+gates@1789605: npm test; grep -n "pseudonym" SPEC.md; npm run lint:claims; ~/workplace/home/bin/anti-slop <repo> (task 5 Verify + full gate suite; SPEC.md diff = exactly 2 rows, A-2 and D-3; no other claim or assurance number touched; R5.S1-S10 regression witnesses green in npm test: A-4 image-only/PII+image/clean+image/detector-down/two-images/mixed-mimes/allowlist, hook withhold/pass/detector_down/allowlisted)
+--- npm test (full suite; task 5 Verify part 1)
+ℹ tests 206
+ℹ pass 197
+ℹ fail 0
+ℹ skipped 9
+EXIT=0
+--- grep -n "pseudonym" SPEC.md (task 5 Verify part 2; acceptance: grep -c = 2 >= 1)
+22:| A-2 | A | Redact predicate: spans whose category ∈ `redactCategories` in tool results and user messages are replaced with stable per-session pseudonym tokens (`<LABEL_n>`, e.g. `<PERSON_1>`); the token ↔ original mapping is memory-only per session and restored only in rendered assistant answers (D033-D038) |
+27:| D-3 | D | The answer of `privacy_analyze` MUST pass through the detector before entering conversation context: the re-scan replaces spans (including any span in withheld-then-allowed or residual content) with `[REDACTED_category]` directly, not the A-2 pseudonym tokens, and numeric runs echoed verbatim from the withheld source MUST be masked by the layer-1 diff. Paraphrase/computed values absent from the source are out of scope (known limit). Image limit: answers over image-only entries get no layer-1 diff (an image has no text source); only the detector re-scan applies |
+EXIT=0
+--- npm run lint:claims
+Claim Register has 19 claims: L-1, L-2, L-3, A-1, A-2, A-3, A-4, D-1, D-2, D-3, D-4, D-5, D-6, D-7, E-1, E-2, E-3, E-4, E-5
+claim lint: OK
+EXIT=0
+--- anti-slop (report-only)
+== anti-slop JS/TS: eslint-plugin-slop (recent-changes) ==
+EXIT=0
