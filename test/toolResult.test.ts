@@ -15,16 +15,22 @@ import type { PredictedSpan } from "../src/viterbi.ts";
 
 const ACCT = "4026318119008877";
 const EMAIL = "daniels@meridiancap.com";
+const PERSON = "Иван Петров";
+const PERSON2 = "Анна";
 const key16 = (s: string) => createHash("sha256").update(s).digest("hex").slice(0, 16);
 const text = (t: string) => ({ type: "text" as const, text: t });
 
-/** fake detector: account_number on ACCT, private_email on EMAIL, HTTP 500 on "DETECTOR_DOWN" */
+/** fake detector: account_number on ACCT, private_email on EMAIL, private_person on PERSON/PERSON2, HTTP 500 on "DETECTOR_DOWN" */
 function spansFor(t: string): PredictedSpan[] {
   const out: PredictedSpan[] = [];
   const a = t.indexOf(ACCT);
   if (a >= 0) out.push({ start: a, end: a + ACCT.length, label: "account_number", score: 0.99 });
   const e = t.indexOf(EMAIL);
   if (e >= 0) out.push({ start: e, end: e + EMAIL.length, label: "private_email", score: 0.99 });
+  for (const word of [PERSON, PERSON2]) {
+    const i = t.indexOf(word);
+    if (i >= 0) out.push({ start: i, end: i + word.length, label: "private_person", score: 0.99 });
+  }
   return out;
 }
 
@@ -37,6 +43,7 @@ type Hook = (event: unknown, ctx: unknown) => Promise<unknown>;
 let server: Server;
 let dir: string;
 let hook: Hook;
+let hooks: Map<string, Hook>;
 const SESSION_ALLOWED = "sess-allowed";
 
 before(async () => {
@@ -61,7 +68,7 @@ before(async () => {
   }));
   process.env.PI_PRIVACY_DIR = dir;
   const ext = (await import("../extensions/index.ts")).default as (pi: unknown) => void;
-  const hooks = new Map<string, Hook>();
+  hooks = new Map<string, Hook>();
   const pi = new Proxy({}, {
     get: (_t, prop) => prop === "on"
       ? (name: string, h: Hook) => { hooks.set(name, h); }
@@ -100,8 +107,8 @@ test("hook: withhold returns the exact placeholder and info notice (A-1)", async
 
 test("hook: redact returns masked text and the span-count notice (A-2)", async () => {
   const notices: Notice[] = [];
-  const r = await hook(ev([text(`hook mail ${EMAIL}`)]), ctxFor(notices));
-  assert.deepEqual(r, { content: [text("hook mail [REDACTED_PRIVATE_EMAIL]")] });
+  const r = await hook(ev([text(`hook mail ${EMAIL}`)]), ctxFor(notices, { session: "sess-redact-hook" }));
+  assert.deepEqual(r, { content: [text("hook mail <EMAIL_1>")] });
   assert.deepEqual(notices, [{ msg: "pi-privacy: 1 PII span(s) redacted", level: "info" }]);
 });
 
@@ -823,4 +830,72 @@ test("DT-5 D-1 hook: gate unavailable, empty content ([]) → undefined, nothing
     assert.deepEqual(notices, []);
     assert.deepEqual(await storeKeys(), before);
   });
+});
+
+// ------------------------- part 9: per-session pseudonymizer wiring (reversible-pseudonyms task 2)
+// Claims: A-2 (redact format: stable per-session tokens), D-5 (enforcement outside the LLM).
+// R2.S1 shared token across both hooks, R2.S2 fresh counters on resume/new id, D038 startup
+// reset, R2.S4 non-redact paths never touch the counters. Distinct session ids per test so the
+// module-level session map does not leak across tests.
+const fireSessionStart = (reason: string, session: string) =>
+  quiet(() => hooks.get("session_start")!({ type: "session_start", reason }, ctxFor([], { session })));
+const fireContext = (messages: unknown[], session: string) =>
+  hooks.get("context")!({ type: "context", messages }, ctxFor([], { session })) as Promise<{ messages: { role: string; content: string }[] }>;
+const redactText = async (t: string, session: string) => {
+  const r = await hook(ev([text(t)]), ctxFor([], { session })) as { content: { text: string }[] };
+  return r.content[0].text;
+};
+
+test("R2.S1 tool result and user message share <PERSON_1> in one session", async () => {
+  const session = "sess-r2s1";
+  await fireSessionStart("startup", session);
+  const tr = await redactText(`tool ${PERSON}`, session);
+  assert.equal(tr, "tool <PERSON_1>");
+  const { messages } = await fireContext([{ role: "user", content: `user ${PERSON}` }], session);
+  assert.equal(messages[0].content, "user <PERSON_1>");
+  assert.ok(!tr.includes(PERSON) && !messages[0].content.includes(PERSON), "no original span in either path");
+});
+
+test("R2.S2 session_start resume with the same id resets counters; a new id starts empty", async () => {
+  const session = "sess-r2s2";
+  await fireSessionStart("startup", session);
+  assert.equal(await redactText(PERSON, session), "<PERSON_1>");
+  assert.equal(await redactText(PERSON2, session), "<PERSON_2>");
+  await fireSessionStart("resume", session);
+  // fresh map: the second person is first again (without a reset this would stay <PERSON_2>)
+  assert.equal(await redactText(PERSON2, session), "<PERSON_1>");
+  assert.equal(await redactText(PERSON, "sess-r2s2-other"), "<PERSON_1>"); // different id: empty map
+});
+
+test("R2/D038 session_start startup establishes the session and resets the map with a fresh epoch", async () => {
+  const session = "sess-r2-startup";
+  // lazy creation before any session_start
+  assert.equal(await redactText(PERSON, session), "<PERSON_1>");
+  assert.equal(await redactText(PERSON2, session), "<PERSON_2>");
+  await fireSessionStart("startup", session);
+  // startup must reset too (spec-critic F7); currentSessionId itself becomes observable
+  // through the markdown transformer in task 3 (Testing Strategy)
+  assert.equal(await redactText(PERSON2, session), "<PERSON_1>");
+});
+
+test("R2.S4 withhold, pass and allowlist never increment pseudonym counters", async () => {
+  const session = "sess-r2s4";
+  const notices: Notice[] = [];
+  await hook(ev([text(`acct ${ACCT}`)]), ctxFor(notices, { session })); // withhold
+  await hook(ev([text("clean notes")]), ctxFor(notices, { session })); // pass
+  await hook(ev([text(`allow ${EMAIL}`)]), ctxFor(notices, { session: SESSION_ALLOWED })); // allowlisted
+  assert.equal(await redactText(`mail ${EMAIL}`, session), "mail <EMAIL_1>"); // first redact still numbers from 1
+});
+
+test("handleToolResult: redact uses deps.mask when present (A-2); default without mask stays [REDACTED_*]", async () => {
+  const h = await load();
+  const x = deps();
+  const calls: { text: string; spans: PredictedSpan[] }[] = [];
+  const d = { ...x.d, mask: (t: string, spans: PredictedSpan[]) => { calls.push({ text: t, spans }); return "MASKED-BY-DEPS"; } };
+  const r = await h(tev([text(`mail ${EMAIL}`)]), d);
+  assert.deepEqual(r, { content: [text("MASKED-BY-DEPS")] });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].text, `mail ${EMAIL}`);
+  assert.deepEqual(calls[0].spans, spansFor(`mail ${EMAIL}`));
+  assert.deepEqual(x.notices, [{ msg: "pi-privacy: 1 PII span(s) redacted", level: "info" }]);
 });
