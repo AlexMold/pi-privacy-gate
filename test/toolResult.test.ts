@@ -833,10 +833,9 @@ test("DT-5 D-1 hook: gate unavailable, empty content ([]) → undefined, nothing
 });
 
 // ------------------------- part 9: per-session pseudonymizer wiring (reversible-pseudonyms task 2)
-// Claims: A-2 (redact format: stable per-session tokens), D-5 (enforcement outside the LLM).
-// R2.S1 shared token across both hooks, R2.S2 fresh counters on resume/new id, D038 startup
-// reset, R2.S4 non-redact paths never touch the counters. Distinct session ids per test so the
-// module-level session map does not leak across tests.
+// Claims: A-2 (redact tokens), D-5. R2.S1 shared token, R2.S2 fresh counters on resume/new id,
+// D038 startup reset, R2.S4 non-redact paths skip counters. Distinct session ids per test keep
+// the module-level map isolated.
 const fireSessionStart = (reason: string, session: string) =>
   quiet(() => hooks.get("session_start")!({ type: "session_start", reason }, ctxFor([], { session })));
 const fireContext = (messages: unknown[], session: string) =>
