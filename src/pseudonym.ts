@@ -1,6 +1,6 @@
 /**
  * Pseudonymizer (reversible-pseudonyms R1/R3, D033-D038): stable per-session tokens
- * `<LABEL_n>` for redact-category spans. Memory-only value object — no persistence,
+ * `<LABEL_n>` for redact-category spans. Memory-only value object: no persistence,
  * no Pi dependency; extensions/index.ts owns one per session id.
  */
 
