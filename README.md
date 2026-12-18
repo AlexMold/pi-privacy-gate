@@ -38,6 +38,22 @@ If the detector is not running, the request is **blocked** — never sent unreda
 /privacy status   what is active
 ```
 
+## Stable pseudonyms, local originals
+
+Redacted spans reach the model as **stable pseudonym tokens** — `<PERSON_1>`, `<EMAIL_1>`,
+`<PHONE_1>`, … — instead of anonymous bars. The same name or email keeps the same token for
+the whole session, so the cloud model can tell two people apart and follow one entity across
+the conversation; a new entity gets the next number for its label.
+
+The assistant's answer shows the **originals again, locally only**: the display restores each
+known token in the rendered answer text. Session history and every cloud request keep the
+tokens — originals never re-enter the outgoing context.
+
+The token ↔ original mapping lives **in memory, per session**; nothing is written to disk.
+Restart Pi or resume a session and the map starts empty: old tokens stay literal in old
+answers, and numbering starts at 1 again. `privacy_analyze` answers keep the existing
+`[REDACTED_*]` format.
+
 ## Images in tool results
 
 The detector reads text, not pixels. So while the gate is on, every tool result that holds
@@ -92,8 +108,9 @@ withheld whole, not just redacted:
 "withholdCategories": ["account_number", "secret", "private_address"]
 ```
 
-Everything else it finds — names, emails, phones, dates, URLs — is blackened in place and
-the rest of the file still reaches the model.
+Everything else it finds — names, emails, phones, dates, URLs — is replaced with a stable
+pseudonym token ([Stable pseudonyms, local originals](#stable-pseudonyms-local-originals))
+and the rest of the file still reaches the model.
 
 <details>
 <summary>All settings, and using your own detector</summary>
@@ -125,8 +142,8 @@ the rest of the file still reaches the model.
   synthetic secret formats ([PII-TRACE recall 18.6%](https://github.com/AlexMold/pi-privacy-gate/blob/main/SPEC.md));
   the rules layer covers exactly that gap. Values:
   - `"default"` — 52 curated high-signal rules. Right for most sessions.
-  - `"loyal"` — same detection, but rule-detected secrets are blackened in place
-    (`[REDACTED_SECRET]`) instead of withholding the whole file. Lowest friction; the
+  - `"loyal"` — same detection, but rule-detected secrets are redacted in place
+    (`<SECRET_1>`) instead of withholding the whole file. Lowest friction; the
     rest of the file stays visible to the model.
   - `"all"` — every rule that compiles (215). Louder; expect more withheld files.
   - `"off"` — ML detector only.
