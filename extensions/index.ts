@@ -28,7 +28,7 @@ let secretScanner: SecretRuleScanner | null = null;
 /** per-session: physical model in use right before /privacy on — route fallback and /privacy off target */
 const preOnModels = new Map<string, { provider: string; id: string }>();
 
-/** R2/D035: one pseudonymizer per session id, memory-only; lazily created, reset on every session_start (D038) */
+/** R2/D035: one pseudonymizer per session id, memory-only; lazily created, reset on every session_start (D038); C15 named limit: one entry per session id, never evicted; bounded by process lifetime (few sessions per process) - add LRU eviction if a long-lived process hosts many sessions */
 const sessionPseudonymizers = new Map<string, Pseudonymizer>();
 /** session of the latest session_start; used by the display transformer (task 3) */
 let currentSessionId: string | undefined;
