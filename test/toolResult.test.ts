@@ -40,10 +40,13 @@ beforeEach(() => clearStore());
 type Notice = { msg: string; level?: string };
 type Hook = (event: unknown, ctx: unknown) => Promise<unknown>;
 
+type Transformer = (markdown: string, context: { messageType: string; isStreaming: boolean; availableWidth: number; timestamp?: string }) => string;
+
 let server: Server;
 let dir: string;
 let hook: Hook;
 let hooks: Map<string, Hook>;
+let transformer: Transformer | undefined;
 const SESSION_ALLOWED = "sess-allowed";
 
 before(async () => {
@@ -72,7 +75,9 @@ before(async () => {
   const pi = new Proxy({}, {
     get: (_t, prop) => prop === "on"
       ? (name: string, h: Hook) => { hooks.set(name, h); }
-      : () => undefined,
+      : prop === "registerMarkdownTransformer"
+        ? (t: Transformer) => { transformer = t; }
+        : () => undefined,
   });
   ext(pi);
   hook = hooks.get("tool_result")!;
@@ -897,4 +902,79 @@ test("handleToolResult: redact uses deps.mask when present (A-2); default withou
   assert.equal(calls[0].text, `mail ${EMAIL}`);
   assert.deepEqual(calls[0].spans, spansFor(`mail ${EMAIL}`));
   assert.deepEqual(x.notices, [{ msg: "pi-privacy: 1 PII span(s) redacted", level: "info" }]);
+});
+
+// ------------------------- part 10: display-only markdown transformer (reversible-pseudonyms task 3)
+// Claims: A-2 (redact tokens), D-5 (enforcement outside the LLM). R3.S1 assistant restore,
+// R3.S2 user/assistant-thinking pass-through, R3.S5 empty map / no map, R3.S6 pre-epoch resume
+// (D038). The transformer is display-only: it returns a string, never mutates hooks' output.
+const mdCtx = (messageType: string, timestamp?: string) => ({ messageType, isStreaming: false, availableWidth: 80, timestamp });
+
+/** fresh extension module instance (no session_start fired): records only the transformer */
+async function coldTransformer(tag: string, configDir: string): Promise<Transformer> {
+  const prev = process.env.PI_PRIVACY_DIR;
+  process.env.PI_PRIVACY_DIR = configDir;
+  try {
+    const ext = (await import(`../extensions/index.ts?${tag}`)).default as (pi: unknown) => void;
+    let t: Transformer | undefined;
+    ext(new Proxy({}, { get: (_t, p) => p === "registerMarkdownTransformer" ? (fn: Transformer) => { t = fn; } : () => undefined }));
+    assert.ok(t, "fresh module registers a markdown transformer");
+    return t;
+  } finally {
+    process.env.PI_PRIVACY_DIR = prev;
+  }
+}
+
+test("R3.S1 assistant answer restores a known token; stored/cloud text keeps it (A-2, D-5)", async () => {
+  const session = "sess-r3s1";
+  await fireSessionStart("startup", session);
+  assert.equal(await redactText(`tool ${PERSON}`, session), "tool <PERSON_1>"); // map: <PERSON_1> → Иван Петров
+  assert.ok(transformer, "extension registers a markdown transformer");
+  assert.ok(!hooks.has("message_end"), "no message_end rewrite is registered");
+  const md = "mail <PERSON_1>";
+  assert.equal(transformer(md, mdCtx("assistant")), `mail ${PERSON}`); // live rendering (timestamp undefined)
+  // display-only: the input string and the context-bound paths still carry the token
+  assert.ok(md.includes("<PERSON_1>"));
+  assert.equal(await redactText(`tool ${PERSON}`, session), "tool <PERSON_1>");
+  const { messages } = await fireContext([{ role: "user", content: "about <PERSON_1>" }], session);
+  assert.equal(messages[0].content, "about <PERSON_1>"); // outgoing context keeps tokens
+});
+
+test("R3.S2 user and assistant-thinking markdown pass through unchanged", async () => {
+  const session = "sess-r3s2";
+  await fireSessionStart("startup", session);
+  await redactText(`tool ${PERSON}`, session); // map has <PERSON_1>
+  assert.ok(transformer, "extension registers a markdown transformer");
+  const md = "hi <PERSON_1>";
+  assert.equal(transformer(md, mdCtx("user")), md);
+  assert.equal(transformer(md, mdCtx("assistant-thinking")), md);
+});
+
+test("R3.S5 empty map after a fresh session_start leaves tokens literal", async () => {
+  const session = "sess-r3s5";
+  await fireSessionStart("startup", session); // fresh empty map, nothing masked
+  assert.ok(transformer, "extension registers a markdown transformer");
+  const md = "hi <PERSON_1>";
+  assert.equal(transformer(md, mdCtx("assistant")), md);
+});
+
+test("R3.S5 no session map at all (fresh module, no session_start) leaves tokens literal", async () => {
+  const t = await coldTransformer("r3s5-nomap", dir);
+  const md = "hi <PERSON_1>";
+  assert.equal(t(md, mdCtx("assistant")), md);
+});
+
+test("R3.S6 resume repopulation: pre-epoch persisted token stays literal, new message restores (D038)", async () => {
+  const session = "sess-r3s6";
+  await fireSessionStart("startup", session);
+  assert.equal(await redactText(`tool ${PERSON}`, session), "tool <PERSON_1>"); // <PERSON_1> = Иван Петров
+  await fireSessionStart("resume", session); // fresh map + fresh numeric epoch (Date.now())
+  assert.equal(await redactText(`tool ${PERSON2}`, session), "tool <PERSON_1>"); // <PERSON_1> = Анна now
+  assert.ok(transformer, "extension registers a markdown transformer");
+  const oldMd = "hi <PERSON_1>";
+  const preResume = new Date(Date.now() - 60_000).toISOString(); // persisted entry from before the resume
+  const postResume = new Date(Date.now() + 60_000).toISOString(); // entry created after the resume
+  assert.equal(transformer(oldMd, mdCtx("assistant", preResume)), oldMd); // not Анна
+  assert.equal(transformer(oldMd, mdCtx("assistant", postResume)), "hi Анна");
+  assert.equal(transformer(oldMd, mdCtx("assistant")), "hi Анна"); // live rendering
 });
