@@ -49,3 +49,6 @@ Verify: `npm test && grep -n "pseudonym" SPEC.md` · Depends: 2 · Files: SPEC.m
 
 ## Fix cycle 1 (Checkpoint 1)
 - [x] Fix C3 (cycle 1): remove the non-null assertion `this.reverse.get(token)!` in `Pseudonymizer.restore` (src/pseudonym.ts) by iterating `this.reverse.entries()` (longest-token-first) so no lookup/`!` is needed; behavior unchanged, existing restore tests stay green (type-escape cleanup, not a new guard - the existing restore tests are the regression witness).
+
+## Fix cycle 1 (ship)
+- [x] Fix C15 (cycle 1): name the unbounded-growth limit on `sessionPseudonymizers` (extensions/index.ts:32) with a one-line comment - one entry per session id, never evicted, bounded by process lifetime (few sessions per process); upgrade to LRU eviction if a long-lived process hosts many sessions. Comment-only, behavior unchanged; existing tests stay green (C15 named-limit companion, not a behavioral guard).
