@@ -1,0 +1,177 @@
+red@fc3a112: node --test test/pseudonym.test.ts (tests written first; src/pseudonym.ts absent; scripts/lint-claims.ts lists pseudonym.test.ts)
+red reason: 13/13 tests fail with ERR_MODULE_NOT_FOUND src/pseudonym.ts = the missing Pseudonymizer module (whole-module absence is the missing behaviour; same precedent as archive gates-task-3.log). npm run lint:claims OK at RED (A-2, D-5 cited and present). test/pseudonym.test.ts sha1 bdfe5e0a182d
+--- node --test test/pseudonym.test.ts (RED)
+✖ R1.S1 person and email spans become <PERSON_1> and <EMAIL_1>, no original remains (A-2) (0.53725ms)
+✖ R1.S2 same (label, text) reuses its token; the PERSON counter stays at 1 (0.115416ms)
+✖ R1.S3 numbering follows left-to-right first appearance, not span array order (0.093334ms)
+✖ R1.S4 same text with different labels gets separate tokens, both restore to the original (0.076ms)
+✖ R1.S5 label table: 9 labels plus an unknown label share OTHER numbering (0.106875ms)
+✖ mask: overlapping spans are skipped (non-overlapping, first appearance wins) (0.087291ms)
+✖ restore: longest-token-first, <PERSON_1> does not match inside <PERSON_10> (0.07425ms)
+✖ R3.S3 unknown tokens stay literal (0.074791ms)
+✖ empty map: restore is a pass-through (0.208666ms)
+✖ R3.S4 multiple occurrences are replaced, including inside a code span (0.121958ms)
+✖ epoch guard: ISO timestamp before the epoch returns unchanged; at/after/live restores (D038) (0.080208ms)
+✖ R3.S6 unit: a fresh epoch keeps pre-reset tokens literal even when the token string is reassigned (0.068541ms)
+✖ default epoch is Date.now() at construction (0.061541ms)
+ℹ tests 13
+ℹ pass 0
+ℹ fail 13
+✖ failing tests:
+✖ R1.S1 person and email spans become <PERSON_1> and <EMAIL_1>, no original remains (A-2) (0.53725ms)
+✖ R1.S2 same (label, text) reuses its token; the PERSON counter stays at 1 (0.115416ms)
+✖ R1.S3 numbering follows left-to-right first appearance, not span array order (0.093334ms)
+✖ R1.S4 same text with different labels gets separate tokens, both restore to the original (0.076ms)
+✖ R1.S5 label table: 9 labels plus an unknown label share OTHER numbering (0.106875ms)
+✖ mask: overlapping spans are skipped (non-overlapping, first appearance wins) (0.087291ms)
+✖ restore: longest-token-first, <PERSON_1> does not match inside <PERSON_10> (0.07425ms)
+✖ R3.S3 unknown tokens stay literal (0.074791ms)
+✖ empty map: restore is a pass-through (0.208666ms)
+✖ R3.S4 multiple occurrences are replaced, including inside a code span (0.121958ms)
+✖ epoch guard: ISO timestamp before the epoch returns unchanged; at/after/live restores (D038) (0.080208ms)
+✖ R3.S6 unit: a fresh epoch keeps pre-reset tokens literal even when the token string is reassigned (0.068541ms)
+✖ default epoch is Date.now() at construction (0.061541ms)
+exit=1
+
+gates@f882e35: node --test test/pseudonym.test.ts; npm run lint:claims; npm test; ~/workplace/home/bin/anti-slop <repo> (task 1 Verify + full gate suite; implementation commits 2c051bb + refactor f882e35; tests unchanged since red@, sha1 bdfe5e0a182d)
+--- node --test test/pseudonym.test.ts (GREEN)
+✔ R1.S1 person and email spans become <PERSON_1> and <EMAIL_1>, no original remains (A-2) (1.865625ms)
+✔ R1.S2 same (label, text) reuses its token; the PERSON counter stays at 1 (0.076625ms)
+✔ R1.S3 numbering follows left-to-right first appearance, not span array order (0.062166ms)
+✔ R1.S4 same text with different labels gets separate tokens, both restore to the original (0.081792ms)
+✔ R1.S5 label table: 9 labels plus an unknown label share OTHER numbering (0.081083ms)
+✔ mask: overlapping spans are skipped (non-overlapping, first appearance wins) (0.0455ms)
+✔ restore: longest-token-first, <PERSON_1> does not match inside <PERSON_10> (0.074416ms)
+✔ R3.S3 unknown tokens stay literal (0.408958ms)
+✔ empty map: restore is a pass-through (0.067666ms)
+✔ R3.S4 multiple occurrences are replaced, including inside a code span (0.083416ms)
+✔ epoch guard: ISO timestamp before the epoch returns unchanged; at/after/live restores (D038) (0.059584ms)
+✔ R3.S6 unit: a fresh epoch keeps pre-reset tokens literal even when the token string is reassigned (0.044834ms)
+✔ default epoch is Date.now() at construction (0.030084ms)
+ℹ tests 13
+ℹ pass 13
+ℹ fail 0
+exit=0
+--- npm run lint:claims
+
+> pi-privacy-gate@0.3.0 lint:claims
+> node scripts/lint-claims.ts
+
+Claim Register has 19 claims: L-1, L-2, L-3, A-1, A-2, A-3, A-4, D-1, D-2, D-3, D-4, D-5, D-6, D-7, E-1, E-2, E-3, E-4, E-5
+claim lint: OK
+--- npm test (full suite)
+ℹ tests 196
+ℹ suites 0
+ℹ pass 187
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 9
+ℹ todo 0
+ℹ duration_ms 5161.151542
+exit=0
+--- anti-slop (report-only)
+== anti-slop JS/TS: eslint-plugin-slop (recent-changes) ==
+exit=0 (one no-em-dash finding at 2c051bb fixed by refactor f882e35; clean at f882e35)
+
+red@390da73: node --test test/toolResult.test.ts (task 2 tests written first: extension-hook redact assertion moved to <EMAIL_1>, part 9 harness tests R2.S1/R2.S2/startup/R2.S4/deps.mask; src/toolResult.ts and extensions/index.ts not yet changed)
+red reason: 6/83 fail, all behavioural assertion mismatches ([REDACTED_PRIVATE_EMAIL]/[REDACTED_PRIVATE_PERSON] vs <EMAIL_1>/<PERSON_1>; no session_start reset); 77/77 pre-existing tests pass; 0 import/syntax/type errors. test/toolResult.test.ts sha1 57ef29d79c7c
+--- node --test test/toolResult.test.ts (RED)
+✖ hook: redact returns masked text and the span-count notice (A-2) (2.379125ms)
+✖ R2.S1 tool result and user message share <PERSON_1> in one session (2.079042ms)
+✖ R2.S2 session_start resume with the same id resets counters; a new id starts empty (0.740375ms)
+✖ R2/D038 session_start startup establishes the session and resets the map with a fresh epoch (0.119125ms)
+✖ R2.S4 withhold, pass and allowlist never increment pseudonym counters (1.544292ms)
+✖ handleToolResult: redact uses deps.mask when present (A-2); default without mask stays [REDACTED_*] (0.203959ms)
+ℹ tests 83
+ℹ pass 77
+ℹ fail 6
+exit=1
+
+gates@cd368a4: node --test test/toolResult.test.ts test/gate.test.ts test/analyze.test.ts; npm run lint:claims; npm test; ~/workplace/home/bin/anti-slop <repo> (task 2 Verify + full gate suite; implementation cebc7e4 + comment-only refactor cd368a4)
+test sha1 chain: 57ef29d79c7c at red@ and at GREEN (cebc7e4, assertions untouched); cd368a4 trims the part 9 header comment only (git diff shows comment lines exclusively), sha1 now 3ae299cc4ba3; 107/107 re-verified after the trim
+--- node --test test/toolResult.test.ts test/gate.test.ts test/analyze.test.ts (GREEN)
+ℹ tests 107
+ℹ pass 107
+ℹ fail 0
+exit=0
+--- npm run lint:claims
+Claim Register has 19 claims: L-1, L-2, L-3, A-1, A-2, A-3, A-4, D-1, D-2, D-3, D-4, D-5, D-6, D-7, E-1, E-2, E-3, E-4, E-5
+claim lint: OK
+--- npm test (full suite)
+ℹ tests 201
+ℹ suites 0
+ℹ pass 192
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 9
+ℹ todo 0
+ℹ duration_ms 5178.886959
+exit=0 (9 skipped = pre-existing skips, unchanged)
+--- anti-slop (report-only)
+== anti-slop JS/TS: eslint-plugin-slop (recent-changes) ==
+exit=0 (one max-comment-length finding at cebc7e4 fixed by comment-only refactor cd368a4; clean at cd368a4)
+
+gates@47bd1fc503f76057d2fcf3402eb204e0c71db745: Coordinator re-run of the full gate suite with pasted exit codes (code unchanged since cd368a4; correction appended, prior entries untouched)
+--- node --test test/pseudonym.test.ts
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 103.468291
+EXIT=0
+--- node --test test/toolResult.test.ts test/gate.test.ts test/analyze.test.ts
+ℹ pass 107
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 223.1895
+EXIT=0
+--- npm run lint:claims
+Claim Register has 19 claims: L-1, L-2, L-3, A-1, A-2, A-3, A-4, D-1, D-2, D-3, D-4, D-5, D-6, D-7, E-1, E-2, E-3, E-4, E-5
+claim lint: OK
+EXIT=0
+--- npm test
+ℹ tests 201
+ℹ suites 0
+ℹ pass 192
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 9
+ℹ todo 0
+ℹ duration_ms 5164.47625
+EXIT=0
+
+gates@47bd1fc503f76057d2fcf3402eb204e0c71db745: Coordinator final gate suite, honest exit codes (pipefail), incl anti-slop
+--- node --test test/pseudonym.test.ts
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 104.34225
+EXIT=0
+--- node --test test/toolResult.test.ts test/gate.test.ts test/analyze.test.ts
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 217.106666
+EXIT=0
+--- npm run lint:claims
+Claim Register has 19 claims: L-1, L-2, L-3, A-1, A-2, A-3, A-4, D-1, D-2, D-3, D-4, D-5, D-6, D-7, E-1, E-2, E-3, E-4, E-5
+claim lint: OK
+EXIT=0
+--- npm test
+ℹ tests 201
+ℹ suites 0
+ℹ pass 192
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 9
+ℹ todo 0
+ℹ duration_ms 5143.909042
+EXIT=0
+--- anti-slop
+== anti-slop JS/TS: eslint-plugin-slop (recent-changes) ==
+EXIT=0
