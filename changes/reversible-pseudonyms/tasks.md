@@ -18,22 +18,22 @@ Verify: `node --test test/toolResult.test.ts test/gate.test.ts test/analyze.test
 - [x] gates green · end-to-end flow works (tool result and user message share `<PERSON_1>`; `session_start` resume resets counters; `privacy_analyze` still emits `[REDACTED_*]`) · reviewed by the Coordinator's fresh adversarial reviewer, then auto-advance to the next Checkpoint
 
 ### 3. Display-only restore in assistant answers — risk: high, size: M
-- [ ] Register `registerMarkdownTransformer` in `extensions/index.ts` for `messageType === "assistant"` only: it calls the current session's `Pseudonymizer.restore(markdown, context.timestamp)` (ISO string); never mutate stored messages or outgoing context; harness tests assert the transformer restores a token for assistant, leaves `user`/`assistant-thinking` unchanged, leaves tokens with an empty map, and leaves a pre-epoch persisted token literal after a resume repopulates the map (ISO timestamps)
+- [x] Register `registerMarkdownTransformer` in `extensions/index.ts` for `messageType === "assistant"` only: it calls the current session's `Pseudonymizer.restore(markdown, context.timestamp)` (ISO string); never mutate stored messages or outgoing context; harness tests assert the transformer restores a token for assistant, leaves `user`/`assistant-thinking` unchanged, leaves tokens with an empty map, and leaves a pre-epoch persisted token literal after a resume repopulates the map (ISO timestamps)
 Acceptance: R3.S1, R3.S2, R3.S5, R3.S6 pass · `grep -c "registerMarkdownTransformer" extensions/index.ts` = 1 · no `message_end` rewrite is registered
 Verify: `node --test test/pseudonym.test.ts test/toolResult.test.ts && grep -n "registerMarkdownTransformer" extensions/index.ts` · Depends: 2 · Files: extensions/index.ts, test/pseudonym.test.ts, test/toolResult.test.ts · Req: R3
 
 ### 4. README section — risk: normal, size: XS
-- [ ] Add a README section stating: redacted spans are shown to the model as stable pseudonyms (`<PERSON_1>`, `<EMAIL_1>`, ...); the assistant answer shows originals locally while session history and cloud requests keep tokens; the mapping is memory-only per session, lost on restart, and old tokens stay literal after a resume
+- [x] Add a README section stating: redacted spans are shown to the model as stable pseudonyms (`<PERSON_1>`, `<EMAIL_1>`, ...); the assistant answer shows originals locally while session history and cloud requests keep tokens; the mapping is memory-only per session, lost on restart, and old tokens stay literal after a resume
 Acceptance: R4.S1 pass · `grep -c "PERSON_1" README.md` ≥ 1
 Verify: `grep -n "PERSON_1" README.md` · Depends: 3 · Files: README.md · Req: R4
 
 ### 5. Reconcile the redact contract (SPEC.md A-2) — risk: normal, size: XS
-- [ ] Update `SPEC.md` claim A-2: the gate's redact path (tool results + user messages) replaces spans with stable per-session pseudonym tokens (`<LABEL_n>`); move the existing "withheld-then-allowed or residual content" parenthetical out of A-2 and pin claim D-3 to state the `privacy_analyze` re-scan keeps `[REDACTED_category]` directly (not only by A-2 reference); confirm the existing A-4 image/withhold/pass/detector_down regression tests stay green (the MODIFIED tool-result-gate delta carves out only the redact format)
+- [x] Update `SPEC.md` claim A-2: the gate's redact path (tool results + user messages) replaces spans with stable per-session pseudonym tokens (`<LABEL_n>`); move the existing "withheld-then-allowed or residual content" parenthetical out of A-2 and pin claim D-3 to state the `privacy_analyze` re-scan keeps `[REDACTED_category]` directly (not only by A-2 reference); confirm the existing A-4 image/withhold/pass/detector_down regression tests stay green (the MODIFIED tool-result-gate delta carves out only the redact format)
 Acceptance: R5.S1, R5.S2, R5.S3, R5.S4, R5.S5, R5.S6, R5.S7, R5.S8, R5.S9, R5.S10 pass · `grep -c "pseudonym" SPEC.md` ≥ 1
 Verify: `npm test && grep -n "pseudonym" SPEC.md` · Depends: 2 · Files: SPEC.md · Req: R5
 
 ### Checkpoint after tasks 3-5
-- [ ] gates green · end-to-end flow works (assistant answer renders originals, pre-epoch history shows tokens, session history shows tokens) · reviewed by the Coordinator's fresh adversarial reviewer, then auto-advance to the next Checkpoint
+- [x] gates green · end-to-end flow works (assistant answer renders originals, pre-epoch history shows tokens, session history shows tokens) · reviewed by the Coordinator's fresh adversarial reviewer, then auto-advance to the next Checkpoint
 
 ## Testing Strategy
 - Unit tests with `node --test`; `test/pseudonym.test.ts` cites Claim Register IDs A-2 and D-5 and is listed in `GATE_TEST_FILES`.
