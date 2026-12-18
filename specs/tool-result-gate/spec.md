@@ -67,7 +67,7 @@ and the system SHALL emit exactly one `ui.notify` at level `info`:
 
 #### Scenario: text-only result unchanged
 - **WHEN** the result has no image block, its elements are valid, the config loads, and no dependency throws
-- **THEN** withhold, redact, pass and detector_down outputs and notices are identical to the pre-change behaviour (the D017 rows of "Tool result handling fails closed" and the D027 gate-unavailable rule are the only text-only changes; this includes a text block whose `text` is not a string, which was silently skipped before and is now a malformed element)
+- **THEN** withhold, pass and detector_down outputs and notices are identical to the pre-change behaviour; the redact output format is governed by the pseudonymization capability (stable per-session tokens instead of `[REDACTED_category]`); the D017 rows of "Tool result handling fails closed" and the D027 gate-unavailable rule are the only other text-only changes (this includes a text block whose `text` is not a string, which was silently skipped before and is now a malformed element)
 
 ### Requirement: Distinct image results stay distinct in the side-store
 The side-store key SHALL be derived from the text and from every image's `mimeType` and
