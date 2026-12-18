@@ -5,6 +5,7 @@
 
 import type { ImageContent, TextContent } from "@earendil-works/pi-ai";
 import { imageMimesText, imagePlaceholderText, placeholderText, type GateDecision, type PrivacyGate } from "./gate.ts";
+import type { PredictedSpan } from "./viterbi.ts";
 import type { WithheldEntry } from "./store.ts";
 
 export interface ToolResultEventLike {
@@ -22,6 +23,8 @@ export interface ToolResultDeps {
   gate: PrivacyGate | null;
   notify: (message: string, level: "info" | "warning" | "error") => void;
   put: (entry: Omit<WithheldEntry, "key" | "ts">) => string;
+  /** R2 (D033): session-bound pseudonym mask for the redact branch; absent = default [REDACTED_category] (A-2) */
+  mask?: (text: string, spans: PredictedSpan[]) => string;
 }
 
 /** replacement content for context, or undefined = the result enters context unchanged */
@@ -177,5 +180,7 @@ export async function handleToolResult(event: ToolResultEventLike, deps: ToolRes
   }
 
   notifySafely(deps.notify, `pi-privacy: ${decision.spans.length} PII span(s) redacted`, "info");
-  return { content: [{ type: "text", text: decision.masked! }] };
+  // R2: re-mask from the confident spans with the session pseudonymizer when injected;
+  // never read another session's cached masked string (default keeps decision.masked)
+  return { content: [{ type: "text", text: deps.mask ? deps.mask(full, decision.spans) : decision.masked! }] };
 }

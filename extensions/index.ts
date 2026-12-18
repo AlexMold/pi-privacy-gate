@@ -9,6 +9,7 @@ import { Type } from "typebox";
 import { setup, ensureRunning, stopServer, loadState, isHealthy, detectorPort } from "../src/server.ts";
 import { PiiDetector } from "../src/detector.ts";
 import { PrivacyGate } from "../src/gate.ts";
+import { Pseudonymizer } from "../src/pseudonym.ts";
 import { put } from "../src/store.ts";
 import { handleToolResult, withFailClosed, type ToolResultDeps } from "../src/toolResult.ts";
 import { analyzeWithheld, buildAnalyzeMessage, type LocalCompleteFn, type ResolveImageSupportFn } from "../src/analyze.ts";
@@ -26,6 +27,17 @@ let config: PrivacyConfig | null = null;
 let secretScanner: SecretRuleScanner | null = null;
 /** per-session: physical model in use right before /privacy on — route fallback and /privacy off target */
 const preOnModels = new Map<string, { provider: string; id: string }>();
+
+/** R2/D035: one pseudonymizer per session id, memory-only; lazily created, reset on every session_start (D038) */
+const sessionPseudonymizers = new Map<string, Pseudonymizer>();
+/** session of the latest session_start; used by the display transformer (task 3) */
+let currentSessionId: string | undefined;
+
+function pseudonymizerFor(sessionId: string): Pseudonymizer {
+  let p = sessionPseudonymizers.get(sessionId);
+  if (!p) { p = new Pseudonymizer(); sessionPseudonymizers.set(sessionId, p); }
+  return p;
+}
 
 /** Load privacy-router.json once, independent of the detector state; throws on an invalid file. */
 function ensureConfig(): PrivacyConfig {
@@ -263,7 +275,11 @@ export default function (pi: ExtensionAPI) {
     },
   });
 
-  pi.on("session_start", async () => {
+  pi.on("session_start", async (_event, ctx) => {
+    // D038 (P-F): every reason incl startup - establish the current session and reset its
+    // map with a fresh epoch, so pre-reset tokens are never restored to a new original
+    currentSessionId = ctx.sessionManager.getSessionId();
+    sessionPseudonymizers.set(currentSessionId, new Pseudonymizer());
     let cfg: PrivacyConfig | null = null;
     try {
       cfg = loadConfig();
@@ -287,6 +303,7 @@ export default function (pi: ExtensionAPI) {
   /** M2/M4: withhold or redact tool results before they enter context (SPEC A-1/A-2, D-1). */
   pi.on("tool_result", async (event, ctx) => {
     if (!gateActive(ctx)) return undefined;
+    const sessionId = ctx.sessionManager.getSessionId();
     const notify: ToolResultDeps["notify"] = (message, level) => ctx.ui.notify(message, level);
     // D016/D017 (claim D-7): one catch around the whole body; Pi would keep the ORIGINAL content on a throw
     return withFailClosed(event.content, async () => {
@@ -300,6 +317,7 @@ export default function (pi: ExtensionAPI) {
         gate: initGate(),
         notify,
         put,
+        mask: (t, spans) => pseudonymizerFor(sessionId).mask(t, spans),
       });
     }, notify);
   });
@@ -309,6 +327,7 @@ export default function (pi: ExtensionAPI) {
     if (!gateActive(ctx)) return undefined;
     const g = initGate();
     if (!g) return undefined;
+    const sessionId = ctx.sessionManager.getSessionId();
     const messages = [];
     for (const msg of event.messages) {
       if (msg.role !== "user") { messages.push(msg); continue; }
@@ -316,7 +335,8 @@ export default function (pi: ExtensionAPI) {
       if (typeof content !== "string") { messages.push(msg); continue; }
       try {
         const decision = await g.decide(content); // retries internally (D-1)
-        messages.push(decision.action === "redact" ? { ...msg, content: decision.masked! } : msg);
+        // R2: same session pseudonymizer as tool_result; re-mask from spans, never decision.masked
+        messages.push(decision.action === "redact" ? { ...msg, content: pseudonymizerFor(sessionId).mask(content, decision.spans) } : msg);
       } catch (e) {
         // fail-closed: replace the message so the request does not carry unverified content
         messages.push({ ...msg, content: `[pi-privacy: request blocked — PII detector unavailable (${(e as Error).message}). Run /privacy-status.]` });
