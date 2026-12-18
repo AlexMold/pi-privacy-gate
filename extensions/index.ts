@@ -346,6 +346,13 @@ export default function (pi: ExtensionAPI) {
     return { messages };
   });
 
+  /** R3/D036: display-only restore for assistant answers; stored messages and cloud context keep tokens. */
+  pi.registerMarkdownTransformer((markdown, context) => {
+    if (context.messageType !== "assistant") return markdown;
+    const p = currentSessionId === undefined ? undefined : sessionPseudonymizers.get(currentSessionId);
+    return p ? p.restore(markdown, context.timestamp) : markdown;
+  });
+
   /** M3/M4: local-model analysis of withheld content; answer re-scanned before entering context (D-3). */
   pi.registerTool({
     name: "privacy_analyze",
