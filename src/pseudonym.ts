@@ -70,9 +70,9 @@ export class Pseudonymizer {
   restore(markdown: string, messageTimestamp?: string): string {
     if (messageTimestamp !== undefined && Date.parse(messageTimestamp) < this.epoch) return markdown;
     let out = markdown;
-    const tokens = [...this.reverse.keys()].sort((a, b) => b.length - a.length);
-    for (const token of tokens) {
-      out = out.split(token).join(this.reverse.get(token)!);
+    const entries = [...this.reverse.entries()].sort((a, b) => b[0].length - a[0].length);
+    for (const [token, original] of entries) {
+      out = out.split(token).join(original);
     }
     return out;
   }
